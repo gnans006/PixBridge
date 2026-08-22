@@ -157,18 +157,6 @@ namespace EventPhoto.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("instagram");
 
-                    b.Property<bool>("IsFaceSearchEnabled")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(true)
-                        .HasColumnName("is_face_search_enabled");
-
-                    b.Property<bool>("IsWatermarkEnabled")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(true)
-                        .HasColumnName("is_watermark_enabled");
-
                     b.Property<string>("LogoPath")
                         .HasMaxLength(1024)
                         .HasColumnType("character varying(1024)")

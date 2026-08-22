@@ -63,8 +63,8 @@ export function ConfigurationPage() {
   const [isWatermarkEnabled, setIsWatermarkEnabled]   = useState<boolean | null>(null);
 
   // Derive current values: local override takes priority, fallback to server
-  const faceSearch  = isFaceSearchEnabled  ?? settings?.isFaceSearchEnabled  ?? true;
-  const watermark   = isWatermarkEnabled   ?? settings?.isWatermarkEnabled   ?? true;
+  const faceSearch  = isFaceSearchEnabled  ?? settings?.enableFaceRecognitionByDefault ?? false;
+  const watermark   = isWatermarkEnabled   ?? settings?.enableWatermarkByDefault        ?? false;
 
   const isDirty = isFaceSearchEnabled !== null || isWatermarkEnabled !== null;
 
@@ -72,15 +72,13 @@ export function ConfigurationPage() {
     if (!settings) return;
     try {
       await update.mutateAsync({
-        studioName:                  settings.studioName,
-        serverName:                  settings.serverName,
-        publicBaseUrl:               settings.publicBaseUrl,
-        serverPort:                  settings.serverPort,
-        defaultEventGalleryMode:     settings.defaultEventGalleryMode,
-        enableWatermarkByDefault:    settings.enableWatermarkByDefault,
-        enableFaceRecognitionByDefault: settings.enableFaceRecognitionByDefault,
-        isWatermarkEnabled:  watermark,
-        isFaceSearchEnabled: faceSearch,
+        studioName:                     settings.studioName,
+        serverName:                     settings.serverName,
+        publicBaseUrl:                  settings.publicBaseUrl,
+        serverPort:                     settings.serverPort,
+        defaultEventGalleryMode:        settings.defaultEventGalleryMode,
+        enableWatermarkByDefault:       watermark,
+        enableFaceRecognitionByDefault: faceSearch,
       });
       toast.success('Configuration saved');
       setIsFaceSearchEnabled(null);
@@ -110,37 +108,38 @@ export function ConfigurationPage() {
         <div>
           <h1 className="text-lg font-bold text-pds-text">Configuration</h1>
           <p className="text-xs text-pds-text-muted">
-            Enable or disable modules for this studio. Changes apply immediately after saving.
-          </p>
-        </div>
+              Set default feature behaviour for new productions. These settings pre-fill options
+              when a production is created — individual productions can still be adjusted independently.
+            </p>
+          </div>
       </div>
 
       {/* Production features */}
       <section className="space-y-3">
         <h2 className="text-[11px] font-bold uppercase tracking-widest text-pds-text-2">
-          Production Features
+          New Production Defaults
         </h2>
 
         <FeatureCard
           icon={<ScanFace className="h-4.5 w-4.5" />}
-          title="Face Search / AI Studio"
-          description="AI-powered face recognition, photo matching, and the AI Studio navigation section."
+          title="Face Recognition default"
+          description="When enabled, face recognition will be pre-activated on every new production you create."
           enabled={faceSearch}
           onChange={setIsFaceSearchEnabled}
           impact={faceSearch
-            ? 'AI Studio appears in sidebar. Face search is available on productions.'
-            : 'AI Studio is hidden from sidebar. Face search options are removed from productions.'}
+            ? 'New productions will have face recognition pre-enabled. You can disable it per production.'
+            : 'New productions will have face recognition off. You can enable it per production.'}
         />
 
         <FeatureCard
           icon={<Stamp className="h-4.5 w-4.5" />}
-          title="Watermark"
-          description="Apply studio watermarks to exported photos. Includes watermark settings on productions."
+          title="Watermark default"
+          description="When enabled, watermarking will be pre-activated on every new production you create."
           enabled={watermark}
           onChange={setIsWatermarkEnabled}
           impact={watermark
-            ? 'Watermark settings are visible on productions and exports.'
-            : 'Watermark options are hidden from productions and export settings.'}
+            ? 'New productions will have the watermark module pre-enabled. You can disable it per production.'
+            : 'New productions will have watermarking off. You can enable it per production.'}
         />
       </section>
 

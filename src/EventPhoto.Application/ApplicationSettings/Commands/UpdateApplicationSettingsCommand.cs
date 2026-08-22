@@ -17,9 +17,7 @@ public sealed record UpdateApplicationSettingsCommand(
     int ServerPort,
     GalleryMode DefaultEventGalleryMode,
     bool EnableWatermarkByDefault,
-    bool EnableFaceRecognitionByDefault,
-    bool IsWatermarkEnabled,
-    bool IsFaceSearchEnabled) : IRequest<Result>;
+    bool EnableFaceRecognitionByDefault) : IRequest<Result>;
 
 /// <summary>Validates <see cref="UpdateApplicationSettingsCommand"/>.</summary>
 public sealed class UpdateApplicationSettingsCommandValidator : AbstractValidator<UpdateApplicationSettingsCommand>
@@ -78,9 +76,7 @@ public sealed class UpdateApplicationSettingsCommandHandler(
                 request.ServerPort,
                 request.DefaultEventGalleryMode,
                 request.EnableWatermarkByDefault,
-                request.EnableFaceRecognitionByDefault,
-                request.IsWatermarkEnabled,
-                request.IsFaceSearchEnabled);
+                request.EnableFaceRecognitionByDefault);
         }
         catch (DomainException ex)
         {

@@ -32,8 +32,6 @@ export interface NavItem {
   end?: boolean;
   /** Minimum role required. If omitted the item is visible to all authenticated users. */
   minRole?: NavigationRole;
-  /** Feature flag key — item is hidden when that flag is disabled. */
-  featureFlag?: 'isFaceSearchEnabled' | 'isWatermarkEnabled';
 }
 
 export interface NavSection {
@@ -42,8 +40,6 @@ export interface NavSection {
   items: NavItem[];
   /** If set, section is hidden for roles not in this list */
   allowedRoles?: NavigationRole[];
-  /** Feature flag key — entire section hidden when that flag is disabled. */
-  featureFlag?: 'isFaceSearchEnabled' | 'isWatermarkEnabled';
 }
 
 // Role hierarchy — higher index = higher access
@@ -95,10 +91,9 @@ export const NAVIGATION: NavSection[] = [
   {
     id: 'ai',
     label: 'AI Studio',
-    featureFlag: 'isFaceSearchEnabled',
     items: [
-      { label: 'Face Recognition', to: '/admin/ai/face-recognition', icon: ScanFace, minRole: 'StudioManager', featureFlag: 'isFaceSearchEnabled' },
-      { label: 'AI Studio', to: '/admin/ai/studio', icon: Brain, minRole: 'StudioManager', featureFlag: 'isFaceSearchEnabled' },
+      { label: 'Face Recognition', to: '/admin/ai/face-recognition', icon: ScanFace, minRole: 'StudioManager' },
+      { label: 'AI Studio', to: '/admin/ai/studio', icon: Brain, minRole: 'StudioManager' },
     ],
     allowedRoles: ['StudioOwner', 'StudioManager', 'Admin'],
   },
