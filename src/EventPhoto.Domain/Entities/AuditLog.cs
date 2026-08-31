@@ -30,6 +30,9 @@ public sealed class AuditLog : Entity
     /// <summary>Gets the UTC timestamp of the action.</summary>
     public DateTimeOffset Timestamp { get; private set; }
 
+    /// <summary>Gets the correlation identifier of the request that triggered this audit entry (null for system events).</summary>
+    public string? CorrelationId { get; private set; }
+
     /// <summary>Creates a new audit log entry.</summary>
     public static AuditLog Create(
         string action,
@@ -37,7 +40,8 @@ public sealed class AuditLog : Entity
         string description,
         Guid? userId = null,
         string? actorName = null,
-        string? entityId = null)
+        string? entityId = null,
+        string? correlationId = null)
     {
         return new AuditLog
         {
@@ -48,6 +52,7 @@ public sealed class AuditLog : Entity
             Action = action,
             Description = description,
             Timestamp = DateTimeOffset.UtcNow,
+            CorrelationId = correlationId,
         };
     }
 }

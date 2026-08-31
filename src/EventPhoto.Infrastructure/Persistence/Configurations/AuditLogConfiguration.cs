@@ -48,6 +48,10 @@ public sealed class AuditLogConfiguration : IEntityTypeConfiguration<AuditLog>
             .HasColumnName("timestamp")
             .IsRequired();
 
+        builder.Property(a => a.CorrelationId)
+            .HasColumnName("correlation_id")
+            .HasMaxLength(60);
+
         builder.Property(a => a.CreatedAt)
             .HasColumnName("created_at")
             .IsRequired();

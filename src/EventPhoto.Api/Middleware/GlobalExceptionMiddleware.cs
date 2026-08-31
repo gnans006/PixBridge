@@ -45,7 +45,10 @@ public sealed class GlobalExceptionMiddleware(
     };
 
     /// <summary>Executes the middleware.</summary>
-    public async Task InvokeAsync(HttpContext context, ICorrelationIdProvider correlationIdProvider)
+    public async Task InvokeAsync(
+        HttpContext context,
+        ICorrelationIdProvider correlationIdProvider,
+        ISecurityLogger securityLogger)
     {
         try
         {
@@ -79,6 +82,11 @@ public sealed class GlobalExceptionMiddleware(
         }
         catch (UnauthorizedException ex)
         {
+            securityLogger.LogUnauthorized(
+                context.Request.Path, context.Request.Method,
+                context.Connection.RemoteIpAddress?.ToString(),
+                correlationIdProvider.CorrelationId);
+
             logger.LogWarning(
                 "Unauthorized | CorrelationId={CorrelationId} | Path={Path} | Message={Message}",
                 correlationIdProvider.CorrelationId,
@@ -90,6 +98,11 @@ public sealed class GlobalExceptionMiddleware(
         }
         catch (ForbiddenException ex)
         {
+            securityLogger.LogForbidden(
+                context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value,
+                context.Request.Path, context.Request.Method,
+                correlationIdProvider.CorrelationId);
+
             logger.LogWarning(
                 "Forbidden | CorrelationId={CorrelationId} | Path={Path} | Message={Message}",
                 correlationIdProvider.CorrelationId,
@@ -147,6 +160,11 @@ public sealed class GlobalExceptionMiddleware(
         }
         catch (SubscriptionEnforcementException ex)
         {
+            securityLogger.LogSubscriptionDenial(
+                context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value,
+                ex.FeatureKey, context.Request.Path,
+                correlationIdProvider.CorrelationId);
+
             logger.LogWarning(
                 "Subscription limit | CorrelationId={CorrelationId} | Path={Path} | Feature={Feature} | Message={Message}",
                 correlationIdProvider.CorrelationId,
@@ -197,3 +215,4 @@ public sealed class GlobalExceptionMiddleware(
         await context.Response.WriteAsync(JsonSerializer.Serialize(response, SerializerOptions));
     }
 }
+///

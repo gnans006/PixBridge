@@ -18,6 +18,7 @@ builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, relo
 Log.Logger = new LoggerConfiguration()
     .ReadFrom.Configuration(builder.Configuration)
     .Enrich.FromLogContext()
+    .Enrich.WithProperty("Application", "PixBridge")
     .CreateLogger();
 
 builder.Host.UseWindowsService(options =>
@@ -37,6 +38,7 @@ builder.Services.AddScoped<IFaceNotificationService, FaceNotificationService>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICorrelationIdProvider, CorrelationIdProvider>();
 builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
+builder.Services.AddScoped<ISecurityLogger, SecurityLogger>();
 builder.Services.AddJwtAuthentication(builder.Configuration);
 builder.Services.AddAuthorization(options =>
 {
@@ -74,6 +76,23 @@ builder.Services.AddResponseCompression(options =>
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    // Log every rate limit rejection as a security event
+    options.OnRejected = (context, _) =>
+    {
+        var securityLogger = context.HttpContext.RequestServices.GetService<ISecurityLogger>();
+        var ip = context.HttpContext.Connection.RemoteIpAddress?.ToString();
+        var path = context.HttpContext.Request.Path.ToString();
+        // Derive limiter name from endpoint metadata when available
+        var limiterName = context.HttpContext.Request.Path.StartsWithSegments("/api/auth/login")
+            ? "login"
+            : context.HttpContext.Request.Path.StartsWithSegments("/api/face-search")
+                ? "facesearch"
+                : "downloads";
+        securityLogger?.LogRateLimitHit(ip, limiterName, path);
+        return ValueTask.CompletedTask;
+    };
+
     options.AddFixedWindowLimiter("downloads", limiterOptions =>
     {
         limiterOptions.PermitLimit = 30;

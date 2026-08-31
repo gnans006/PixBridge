@@ -1,4 +1,5 @@
 using EventPhoto.Application.Auth.Commands;
+using EventPhoto.Application.Common.Interfaces;
 using EventPhoto.Contracts.Common;
 using EventPhoto.Contracts.Requests.Auth;
 using EventPhoto.Contracts.Responses.Auth;
@@ -18,14 +19,20 @@ namespace EventPhoto.Api.Controllers;
 public sealed class AuthController : ControllerBase
 {
     private readonly IMediator _mediator;
+    private readonly ISecurityLogger _securityLogger;
+    private readonly ICorrelationIdProvider _correlationIdProvider;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AuthController"/> class.
     /// </summary>
-    /// <param name="mediator">The mediator instance.</param>
-    public AuthController(IMediator mediator)
+    public AuthController(
+        IMediator mediator,
+        ISecurityLogger securityLogger,
+        ICorrelationIdProvider correlationIdProvider)
     {
         _mediator = mediator;
+        _securityLogger = securityLogger;
+        _correlationIdProvider = correlationIdProvider;
     }
 
     /// <summary>
@@ -42,12 +49,18 @@ public sealed class AuthController : ControllerBase
     [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> Login([FromBody] LoginRequest request, CancellationToken cancellationToken)
     {
+        var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
+        var correlationId = _correlationIdProvider.CorrelationId;
+
         var result = await _mediator.Send(new LoginCommand(request.Username, request.Password), cancellationToken);
+
         if (result.IsFailure)
         {
+            _securityLogger.LogLoginFailure(request.Username, ip, result.Error, correlationId);
             return Unauthorized(ApiResponse<LoginResponse>.Fail(result.Error));
         }
 
+        _securityLogger.LogLoginSuccess(request.Username, ip, correlationId);
         return Ok(ApiResponse<LoginResponse>.Ok(result.Value));
     }
 
