@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using EventPhoto.Application.Common.Interfaces;
-using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -65,7 +65,7 @@ public sealed class WatermarkCacheService : IWatermarkCacheService
     /// </summary>
     public WatermarkCacheService(
         IOptions<WatermarkCacheOptions> options,
-        IWebHostEnvironment env,
+        IHostEnvironment env,
         ILogger<WatermarkCacheService> logger)
     {
         _logger = logger;
