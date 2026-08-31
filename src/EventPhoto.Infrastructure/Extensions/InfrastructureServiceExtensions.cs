@@ -132,6 +132,7 @@ public static class InfrastructureServiceExtensions
         // Audit logging
         services.AddScoped<IAuditLogRepository, AuditLogRepository>();
         services.AddScoped<IAuditService, EventPhoto.Infrastructure.Services.AuditService>();
+        services.AddScoped<ISecurityLogger, EventPhoto.Infrastructure.Services.SecurityLogger>();
 
         return services;
     }
