@@ -26,7 +26,7 @@ public sealed record CreateEventCommand(
     bool AllowGalleryBrowsing = true,
     bool AllowFaceSearch = false,
     bool RestrictDownloadsToMatchedPhotos = false,
-    float FaceMatchThreshold = 0.75f) : IRequest<Result<EventResponse>>, IRequiresFeature
+    float FaceMatchThreshold = Domain.Entities.Event.DefaultFaceMatchThreshold) : IRequest<Result<EventResponse>>, IRequiresFeature
 {
     /// <inheritdoc />
     public string FeatureKey => Common.Models.FeatureKey.Events;

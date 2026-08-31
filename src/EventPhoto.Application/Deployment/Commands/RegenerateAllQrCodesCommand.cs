@@ -1,4 +1,5 @@
 using EventPhoto.Application.Common.Interfaces;
+using EventPhoto.Application.Common.Models;
 using EventPhoto.Domain.Common;
 using EventPhoto.Domain.Interfaces;
 using MediatR;
@@ -10,7 +11,11 @@ namespace EventPhoto.Application.Deployment.Commands;
 /// Regenerates QR code PNG files for every non-deleted event using the current
 /// <c>ApplicationSettings.PublicBaseUrl</c>. Skips events that have no <c>QrCodePath</c>.
 /// </summary>
-public sealed record RegenerateAllQrCodesCommand : IRequest<Result<int>>;
+public sealed record RegenerateAllQrCodesCommand : IRequest<Result<int>>, IRequiresFeature
+{
+    /// <inheritdoc />
+    public string FeatureKey => Common.Models.FeatureKey.DeploymentCenter;
+}
 
 /// <summary>Handles <see cref="RegenerateAllQrCodesCommand"/>.</summary>
 public sealed class RegenerateAllQrCodesCommandHandler(

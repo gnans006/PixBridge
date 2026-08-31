@@ -14,4 +14,8 @@ export const authApi = {
     const response = await apiClient.post<ApiResponse<null>>('/auth/change-password', data);
     return response.data;
   },
+  async refresh(): Promise<LoginResponse> {
+    const response = await apiClient.post<ApiResponse<LoginResponse>>('/auth/refresh', {});
+    return response.data.data!;
+  },
 };

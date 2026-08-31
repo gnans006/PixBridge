@@ -317,10 +317,10 @@ public sealed class Subscription : AggregateRoot
 
     public static (int maxEvents, int maxUsers) PlanLimits(SubscriptionPlan plan) => plan switch
     {
-        SubscriptionPlan.Trial         => (5, 3),
-        SubscriptionPlan.ExtendedTrial => (5, 3),
-        SubscriptionPlan.Professional  => (100, 10),
-        SubscriptionPlan.Premium       => (0, 0),
-        _                              => (5, 3),
+        SubscriptionPlan.Trial         => (5,  3),
+        SubscriptionPlan.ExtendedTrial => (5,  3),
+        SubscriptionPlan.Professional  => (0, 10),  // 0 = unlimited events; 10 users
+        SubscriptionPlan.Premium       => (0,  0),  // 0 = unlimited everything
+        _                              => (5,  3),
     };
 }

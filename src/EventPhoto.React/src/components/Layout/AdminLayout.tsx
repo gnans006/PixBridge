@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { authStore } from '../../store/authStore';
+import { applicationSettingsApi } from '../../api/applicationSettings';
 import { ErrorBoundary } from '../UI/ErrorBoundary';
 import { Navbar } from './Navbar';
 import { Sidebar } from './Sidebar';
@@ -22,6 +24,13 @@ export function AdminLayout() {
   const mainRef = useRef<HTMLElement>(null);
   const { notifications, dismiss, dismissAll, count: notifCount } = useNotifications();
 
+  const { data: setupStatus } = useQuery({
+    queryKey: ['setup-status'],
+    queryFn: applicationSettingsApi.getSetupStatus,
+    staleTime: 5 * 60_000,
+    enabled: authStore.isAuthenticated(),
+  });
+
   useEffect(() => {
     mainRef.current?.scrollTo({ top: 0, behavior: 'instant' });
     setActivePanel(null); // close panels on navigation
@@ -40,6 +49,13 @@ export function AdminLayout() {
 
   if (!authStore.isAuthenticated()) {
     return <Navigate to="/login" replace />;
+  }
+
+  // Redirect to setup wizard on first run (skip when already on setup page)
+  const isSetupRoute = pathname.endsWith('/setup') || pathname === '/admin/setup';
+
+  if (setupStatus && !setupStatus.isSetupComplete && !isSetupRoute) {
+    return <Navigate to="/admin/setup" replace />;
   }
 
   return (

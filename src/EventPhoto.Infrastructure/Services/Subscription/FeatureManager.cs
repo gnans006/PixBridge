@@ -20,6 +20,7 @@ namespace EventPhoto.Infrastructure.Services.Subscription;
 /// </summary>
 public sealed class FeatureManager(
     ISubscriptionRepository subscriptionRepository,
+    IApplicationSettingsRepository applicationSettingsRepository,
     IEventRepository eventRepository,
     IUserRepository userRepository,
     ILogger<FeatureManager> logger)
@@ -54,9 +55,10 @@ public sealed class FeatureManager(
 
             if (currentCount >= subscription.MaxEvents)
             {
+                var limitLabel = subscription.MaxEvents == 0 ? "unlimited" : subscription.MaxEvents.ToString();
                 return FeatureCheckResult.Deny(
                     FeatureDenialCode.LimitReached,
-                    $"Your {subscription.Plan.ToDisplayName()} plan allows a maximum of {subscription.MaxEvents} event(s). " +
+                    $"Your {subscription.Plan.ToDisplayName()} plan allows a maximum of {limitLabel} event(s). " +
                     $"You have reached this limit. Upgrade your plan to create more events.");
             }
 
@@ -96,9 +98,10 @@ public sealed class FeatureManager(
 
             if (currentCount >= subscription.MaxUsersPerStudio)
             {
+                var limitLabel = subscription.MaxUsersPerStudio == 0 ? "unlimited" : subscription.MaxUsersPerStudio.ToString();
                 return FeatureCheckResult.Deny(
                     FeatureDenialCode.LimitReached,
-                    $"Your {subscription.Plan.ToDisplayName()} plan allows a maximum of {subscription.MaxUsersPerStudio} user(s). " +
+                    $"Your {subscription.Plan.ToDisplayName()} plan allows a maximum of {limitLabel} user(s). " +
                     $"You have reached this limit. Upgrade your plan to add more users.");
             }
 
@@ -116,6 +119,16 @@ public sealed class FeatureManager(
     {
         try
         {
+            // Operational kill-switch — checked before plan gating so it works even
+            // while subscription is active (e.g. AI service maintenance window).
+            var settings = await applicationSettingsRepository.GetAsync(cancellationToken);
+            if (settings is not null && !settings.IsFaceSearchEnabled)
+            {
+                return FeatureCheckResult.Deny(
+                    FeatureDenialCode.FeatureDisabled,
+                    "Face search is temporarily unavailable. Please try again later or contact the studio for assistance.");
+            }
+
             var subscription = await subscriptionRepository.GetAsync(cancellationToken);
             if (subscription is null)
             {
@@ -265,6 +278,38 @@ public sealed class FeatureManager(
     }
 
     /// <inheritdoc />
+    public async Task<FeatureCheckResult> CanUseGuestMemoriesAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var subscription = await subscriptionRepository.GetAsync(cancellationToken);
+            if (subscription is null)
+            {
+                logger.LogWarning("FeatureManager: subscription record not found; allowing GuestMemories (fail-open).");
+                return FeatureCheckResult.Allow();
+            }
+
+            if (!subscription.IsOperational)
+                return FeatureCheckResult.Deny(FeatureDenialCode.SubscriptionExpired, BuildExpiredMessage(subscription.State));
+
+            // Guest Memories requires Professional or Premium plan
+            if (subscription.Plan is SubscriptionPlan.Trial or SubscriptionPlan.ExtendedTrial)
+            {
+                return FeatureCheckResult.Deny(
+                    FeatureDenialCode.FeatureNotInPlan,
+                    "Guest Memories is not available on the Trial plan. Upgrade to Professional or Premium to enable this feature.");
+            }
+
+            return FeatureCheckResult.Allow();
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "FeatureManager: unexpected error evaluating CanUseGuestMemories; allowing (fail-open).");
+            return FeatureCheckResult.Allow();
+        }
+    }
+
+    /// <inheritdoc />
     public Task<FeatureCheckResult> CheckFeatureAsync(string featureKey, CancellationToken cancellationToken = default)
         => featureKey switch
         {
@@ -275,6 +320,7 @@ public sealed class FeatureManager(
             FeatureKey.Branding            => CanUseBrandingAsync(cancellationToken),
             FeatureKey.AiStudio            => CanUseAiStudioAsync(cancellationToken),
             FeatureKey.DeploymentCenter    => CanUseDeploymentCenterAsync(cancellationToken),
+            FeatureKey.GuestMemories       => CanUseGuestMemoriesAsync(cancellationToken),
             _ => Task.FromResult(FeatureCheckResult.Allow()), // unknown keys are allowed — forward compat
         };
 

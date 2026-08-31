@@ -35,11 +35,31 @@ public sealed class ApplicationSettings : AggregateRoot
     /// <summary>Gets the default gallery mode applied to newly created events.</summary>
     public GalleryMode DefaultEventGalleryMode { get; private set; }
 
-    /// <summary>Gets whether watermarking should be enabled by default on new events.</summary>
+    /// <summary>
+    /// Gets whether watermarking should be enabled by default on newly created events.
+    /// <para>This is an <b>event-creation default</b>, not a feature access gate. It does not
+    /// restrict whether watermarking can be used — it only pre-fills the toggle when creating
+    /// a new event.</para>
+    /// </summary>
     public bool EnableWatermarkByDefault { get; private set; }
 
-    /// <summary>Gets whether face recognition should be enabled by default on new events.</summary>
+    /// <summary>
+    /// Gets whether face recognition should be enabled by default on newly created events.
+    /// <para>This is an <b>event-creation default</b>, not a feature access gate. It does not
+    /// restrict whether face recognition can be used — it only pre-fills the toggle when creating
+    /// a new event.</para>
+    /// </summary>
     public bool EnableFaceRecognitionByDefault { get; private set; }
+
+    // ── Operational Feature Switches ──────────────────────────────────────────
+
+    /// <summary>
+    /// Gets whether the AI face search feature is operationally enabled at the system level.
+    /// <para>Set to <see langword="false"/> to disable face search globally (e.g. when the AI
+    /// service is offline for maintenance) without waiting for a redeployment. This is an
+    /// <b>operational kill-switch</b>, independent of the subscription plan gate.</para>
+    /// </summary>
+    public bool IsFaceSearchEnabled { get; private set; } = true;
 
     // ── Phase 6 — Studio Profile ──────────────────────────────────────────────
 
@@ -89,6 +109,36 @@ public sealed class ApplicationSettings : AggregateRoot
 
     /// <summary>Gets the default watermark profile applied to new events.</summary>
     public Guid? DefaultWatermarkProfileId { get; private set; }
+
+    // ── Phase 8 — Setup Wizard ────────────────────────────────────────────────
+
+    /// <summary>
+    /// <see langword="true"/> when the studio owner has completed the first-run
+    /// setup wizard (studio name set + password changed).
+    /// Controls whether the wizard intercepts the admin on every login.
+    /// </summary>
+    public bool IsSetupComplete { get; private set; }
+
+    /// <summary>
+    /// <see langword="true"/> when the admin password has been changed from the
+    /// seeded default. Set by <see cref="MarkPasswordChanged"/>.
+    /// </summary>
+    public bool IsPasswordChanged { get; private set; }
+
+    /// <summary>UTC timestamp when <see cref="CompleteSetup"/> was first called.</summary>
+    public DateTimeOffset? SetupCompletedAt { get; private set; }
+
+    /// <summary>
+    /// Absolute file-system path of the folder where event photo sub-folders are created.
+    /// <see langword="null"/> until the user configures it in the setup wizard.
+    /// </summary>
+    public string? PhotoStoragePath { get; private set; }
+
+    /// <summary>
+    /// Absolute file-system path used for watermark/thumbnail cache.
+    /// Defaults to <c>{PhotoStoragePath}\..\cache</c> when not explicitly set.
+    /// </summary>
+    public string? CacheStoragePath { get; private set; }
 
     // ── Factory ──────────────────────────────────────────────────────────────
 
@@ -233,6 +283,84 @@ public sealed class ApplicationSettings : AggregateRoot
             throw new DomainException("Public base URL must be a valid http:// or https:// URL.");
 
         PublicBaseUrl = publicBaseUrl.Trim().TrimEnd('/');
+        Touch();
+    }
+
+    // ── Phase 8 — Setup Wizard ────────────────────────────────────────────────
+
+    /// <summary>
+    /// Records that the admin password has been changed from the seeded default.
+    /// Called by <c>ChangePasswordCommandHandler</c> after a successful password change.
+    /// Safe to call multiple times — idempotent.
+    /// </summary>
+    public void MarkPasswordChanged()
+    {
+        IsPasswordChanged = true;
+        Touch();
+    }
+
+    /// <summary>
+    /// Saves the photo and cache storage paths chosen by the studio owner during setup.
+    /// </summary>
+    /// <param name="photoStoragePath">Absolute path to the event photo root folder.</param>
+    /// <param name="cacheStoragePath">
+    /// Absolute path to the cache folder. When <see langword="null"/> or empty the
+    /// caller should default to <c>{photoStoragePath}\..\cache</c>.
+    /// </param>
+    public void UpdateStoragePaths(string photoStoragePath, string? cacheStoragePath)
+    {
+        if (string.IsNullOrWhiteSpace(photoStoragePath))
+            throw new DomainException("Photo storage path is required.");
+        if (photoStoragePath.Length > 1024)
+            throw new DomainException("Photo storage path must not exceed 1024 characters.");
+        if (cacheStoragePath is not null && cacheStoragePath.Length > 1024)
+            throw new DomainException("Cache storage path must not exceed 1024 characters.");
+
+        PhotoStoragePath = photoStoragePath.Trim();
+        CacheStoragePath = string.IsNullOrWhiteSpace(cacheStoragePath) ? null : cacheStoragePath.Trim();
+        Touch();
+    }
+
+    /// <summary>
+    /// Marks the first-run setup wizard as complete.
+    /// Requires studio name to be set and password to have been changed.
+    /// Idempotent — calling again after completion is a no-op.
+    /// </summary>
+    public void CompleteSetup()
+    {
+        if (string.IsNullOrWhiteSpace(StudioName))
+            throw new DomainException("Studio name must be set before completing setup.");
+        if (!IsPasswordChanged)
+            throw new DomainException("Admin password must be changed before completing setup.");
+
+        if (IsSetupComplete) return; // idempotent
+
+        IsSetupComplete = true;
+        SetupCompletedAt = DateTimeOffset.UtcNow;
+        Touch();
+    }
+
+    /// <summary>
+    /// Marks setup as complete without the password-changed requirement.
+    /// Used only by the EF migration seed to mark existing, already-configured
+    /// studios as complete so they are not redirected into the wizard.
+    /// </summary>
+    internal void MarkSetupCompleteForExistingInstallation()
+    {
+        IsPasswordChanged = true;
+        IsSetupComplete = true;
+        SetupCompletedAt = DateTimeOffset.UtcNow;
+        Touch();
+    }
+
+    /// <summary>
+    /// Enables or disables the AI face search feature at the system level.
+    /// This is an <b>operational kill-switch</b> — use to gate the feature during AI service
+    /// maintenance without requiring a redeployment. Default is <see langword="true"/>.
+    /// </summary>
+    public void SetFaceSearchEnabled(bool enabled)
+    {
+        IsFaceSearchEnabled = enabled;
         Touch();
     }
 }

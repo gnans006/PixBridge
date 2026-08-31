@@ -36,6 +36,9 @@ public interface IFeatureManager
     /// <summary>Returns whether the studio can use the Deployment Center module.</summary>
     Task<FeatureCheckResult> CanUseDeploymentCenterAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>Returns whether the studio can use the Guest Memories module.</summary>
+    Task<FeatureCheckResult> CanUseGuestMemoriesAsync(CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Generic entry point used by <see cref="Behaviors.SubscriptionEnforcementBehavior{TRequest,TResponse}"/>.
     /// Routes to the appropriate typed check based on <paramref name="featureKey"/>.

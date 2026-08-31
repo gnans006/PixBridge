@@ -129,11 +129,18 @@ public sealed class Event : AggregateRoot
     public bool RestrictDownloadsToMatchedPhotos { get; private set; }
 
     /// <summary>
+    /// The canonical default face-match similarity threshold.
+    /// Used as the default in <see cref="FaceMatchThreshold"/> and in the CreateEventCommand.
+    /// Changing this constant requires a coordinated update in the Python AI service.
+    /// </summary>
+    public const float DefaultFaceMatchThreshold = 0.75f;
+
+    /// <summary>
     /// Cosine-similarity threshold used during face matching (0.0–1.0).
     /// Photos with a similarity score at or above this value are returned as matches.
-    /// Defaults to <c>0.75</c>.
+    /// Defaults to <see cref="DefaultFaceMatchThreshold"/> (0.75).
     /// </summary>
-    public float FaceMatchThreshold { get; private set; } = 0.40f;
+    public float FaceMatchThreshold { get; private set; } = DefaultFaceMatchThreshold;
 
     /// <summary>
     /// Gets the photos associated with this event.

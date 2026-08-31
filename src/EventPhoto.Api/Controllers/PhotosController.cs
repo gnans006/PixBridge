@@ -9,7 +9,6 @@ using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-
 namespace EventPhoto.Api.Controllers;
 
 /// <summary>
@@ -27,6 +26,7 @@ public sealed class PhotosController : ControllerBase
     private readonly IPhotoMatchRepository _photoMatchRepository;
     private readonly IGuestFaceSessionRepository _sessionRepository;
     private readonly IPhotoNotificationService _photoNotificationService;
+    private readonly IApplicationSettingsRepository _appSettingsRepository;
 
     /// <summary>Initializes a new instance of the <see cref="PhotosController"/> class.</summary>
     public PhotosController(
@@ -35,7 +35,8 @@ public sealed class PhotosController : ControllerBase
         IEventRepository eventRepository,
         IPhotoMatchRepository photoMatchRepository,
         IGuestFaceSessionRepository sessionRepository,
-        IPhotoNotificationService photoNotificationService)
+        IPhotoNotificationService photoNotificationService,
+        IApplicationSettingsRepository appSettingsRepository)
     {
         _mediator = mediator;
         _photoRepository = photoRepository;
@@ -43,6 +44,7 @@ public sealed class PhotosController : ControllerBase
         _photoMatchRepository = photoMatchRepository;
         _sessionRepository = sessionRepository;
         _photoNotificationService = photoNotificationService;
+        _appSettingsRepository = appSettingsRepository;
     }
 
     /// <summary>Returns a paged list of photos for an event.</summary>
@@ -93,6 +95,9 @@ public sealed class PhotosController : ControllerBase
         if (!System.IO.File.Exists(photo.ThumbnailPath))
             return NotFound(ApiResponse.Fail("Thumbnail not yet available."));
 
+        if (!await IsPathWithinStorageRootAsync(photo.ThumbnailPath, cancellationToken))
+            return StatusCode(StatusCodes.Status403Forbidden, ApiResponse.Fail("File access denied."));
+
         var stream = new System.IO.FileStream(photo.ThumbnailPath, System.IO.FileMode.Open, System.IO.FileAccess.Read, System.IO.FileShare.Read, 65536, useAsync: true);
         return File(stream, photo.MimeType ?? "image/jpeg");
     }
@@ -116,6 +121,9 @@ public sealed class PhotosController : ControllerBase
 
         if (!System.IO.File.Exists(photo.OriginalPath))
             return NotFound(ApiResponse.Fail("Photo file not found on disk."));
+
+        if (!await IsPathWithinStorageRootAsync(photo.OriginalPath, cancellationToken))
+            return StatusCode(StatusCodes.Status403Forbidden, ApiResponse.Fail("File access denied."));
 
         var stream = new FileStream(photo.OriginalPath, FileMode.Open, FileAccess.Read, FileShare.Read, 65536, useAsync: true);
         return File(stream, photo.MimeType ?? "image/jpeg");
@@ -155,7 +163,11 @@ public sealed class PhotosController : ControllerBase
 
         var download = result.Value;
         if (download.FilePath is not null)
+        {
+            if (!await IsPathWithinStorageRootAsync(download.FilePath, cancellationToken))
+                return StatusCode(StatusCodes.Status403Forbidden, ApiResponse.Fail("File access denied."));
             return PhysicalFile(download.FilePath, download.MimeType, download.FileName);
+        }
 
         return File(download.Data!, download.MimeType, download.FileName);
     }
@@ -212,5 +224,48 @@ public sealed class PhotosController : ControllerBase
 
         await _photoNotificationService.NotifyPhotoDeletedAsync(existingPhoto.EventId, existingPhoto.Id, cancellationToken);
         return Ok(ApiResponse.Ok());
+    }
+
+    // ── Security helpers ──────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Validates that <paramref name="filePath"/> is within an allowed storage root.
+    /// Returns <see langword="false"/> when the path resolves outside of the configured
+    /// photo/cache storage directories — prevents serving arbitrary files from disk.
+    /// </summary>
+    private async Task<bool> IsPathWithinStorageRootAsync(string filePath, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var canonical = Path.GetFullPath(filePath);
+
+            // AppContext.BaseDirectory covers thumbnails and watermark cache stored
+            // alongside the binary (legacy default before custom path is configured).
+            var appBase = Path.GetFullPath(AppContext.BaseDirectory);
+            if (canonical.StartsWith(appBase, StringComparison.OrdinalIgnoreCase))
+                return true;
+
+            // Configured photo storage path (set during setup wizard).
+            var settings = await _appSettingsRepository.GetAsync(cancellationToken);
+            if (settings?.PhotoStoragePath is { Length: > 0 } photoRoot)
+            {
+                var canonicalRoot = Path.GetFullPath(photoRoot);
+                if (canonical.StartsWith(canonicalRoot, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+            if (settings?.CacheStoragePath is { Length: > 0 } cacheRoot)
+            {
+                var canonicalCache = Path.GetFullPath(cacheRoot);
+                if (canonical.StartsWith(canonicalCache, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+
+            return false;
+        }
+        catch
+        {
+            // Invalid path format — treat as disallowed
+            return false;
+        }
     }
 }

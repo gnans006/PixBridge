@@ -36,7 +36,13 @@ public sealed record ApplicationSettingsDto(
     string QrTheme,
     Guid? DefaultWatermarkProfileId,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    // Phase 8 — Setup Wizard
+    bool IsSetupComplete,
+    bool IsPasswordChanged,
+    string? PhotoStoragePath,
+    string? CacheStoragePath,
+    DateTimeOffset? SetupCompletedAt);
 
 /// <summary>Handles <see cref="GetApplicationSettingsQuery"/>.</summary>
 public sealed class GetApplicationSettingsQueryHandler(
@@ -77,5 +83,10 @@ public sealed class GetApplicationSettingsQueryHandler(
         s.QrTheme,
         s.DefaultWatermarkProfileId,
         s.CreatedAt,
-        s.UpdatedAt);
+        s.UpdatedAt,
+        s.IsSetupComplete,
+        s.IsPasswordChanged,
+        s.PhotoStoragePath,
+        s.CacheStoragePath,
+        s.SetupCompletedAt);
 }

@@ -3,6 +3,7 @@ using EventPhoto.Application.Common.Interfaces;
 using EventPhoto.Contracts.Common;
 using EventPhoto.Contracts.Requests.Auth;
 using EventPhoto.Contracts.Responses.Auth;
+using EventPhoto.Domain.Interfaces;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -110,5 +111,38 @@ public sealed class AuthController : ControllerBase
             username = User.FindFirstValue(ClaimTypes.Name),
             role = User.FindFirstValue(ClaimTypes.Role)
         }));
+    }
+
+    /// <summary>
+    /// Issues a fresh JWT for the currently authenticated user without re-entering credentials.
+    /// The incoming token must still be valid — expired tokens cannot be refreshed.
+    /// Call this endpoint when the token is within the refresh threshold window (e.g. 10 min before expiry).
+    /// </summary>
+    [HttpPost("refresh")]
+    [Authorize]
+    [ProducesResponseType(typeof(ApiResponse<LoginResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> Refresh(
+        [FromServices] IUserRepository userRepository,
+        [FromServices] IJwtTokenService jwtTokenService,
+        CancellationToken cancellationToken)
+    {
+        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!Guid.TryParse(userIdClaim, out var userId))
+            return Unauthorized(ApiResponse.Fail("Authenticated user identifier is missing."));
+
+        var user = await userRepository.GetByIdAsync(userId, cancellationToken);
+        if (user is null || !user.IsActive)
+            return Unauthorized(ApiResponse.Fail("User account not found or inactive."));
+
+        var newToken = jwtTokenService.GenerateToken(user);
+        var expiresAt = DateTimeOffset.UtcNow.AddHours(1); // matches Jwt:ExpiryHours
+
+        _securityLogger.LogLoginSuccess(user.Username,
+            HttpContext.Connection.RemoteIpAddress?.ToString(),
+            _correlationIdProvider.CorrelationId);
+
+        return Ok(ApiResponse<LoginResponse>.Ok(
+            new LoginResponse(newToken, user.Username, user.Role.ToString(), expiresAt)));
     }
 }

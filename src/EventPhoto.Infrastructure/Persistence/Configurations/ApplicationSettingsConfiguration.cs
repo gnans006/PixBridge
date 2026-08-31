@@ -122,6 +122,37 @@ public sealed class ApplicationSettingsConfiguration : IEntityTypeConfiguration<
         builder.Property(a => a.DefaultWatermarkProfileId)
             .HasColumnName("default_watermark_profile_id");
 
+        // Phase 8 — Setup Wizard
+        builder.Property(a => a.IsSetupComplete)
+            .HasColumnName("is_setup_complete")
+            .IsRequired()
+            .HasDefaultValue(false);
+
+        builder.Property(a => a.IsPasswordChanged)
+            .HasColumnName("is_password_changed")
+            .IsRequired()
+            .HasDefaultValue(false);
+
+        builder.Property(a => a.SetupCompletedAt)
+            .HasColumnName("setup_completed_at")
+            .IsRequired(false);
+
+        builder.Property(a => a.PhotoStoragePath)
+            .HasColumnName("photo_storage_path")
+            .HasMaxLength(1024)
+            .IsRequired(false);
+
+        builder.Property(a => a.CacheStoragePath)
+            .HasColumnName("cache_storage_path")
+            .HasMaxLength(1024)
+            .IsRequired(false);
+
+        // Operational feature switches
+        builder.Property(a => a.IsFaceSearchEnabled)
+            .HasColumnName("is_face_search_enabled")
+            .IsRequired()
+            .HasDefaultValue(true);
+
         builder.Property(a => a.CreatedAt)
             .HasColumnName("created_at")
             .IsRequired();

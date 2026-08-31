@@ -32,6 +32,7 @@ import GuestUploadsPage from './pages/Experiences/GuestUploadsPage';
 import GuestUploadsOverviewPage from './pages/Experiences/GuestUploadsOverviewPage';
 import QrCenterPage from './pages/Experiences/QrCenterPage';
 import SubscriptionPage from './pages/Platform/SubscriptionPage';
+import SetupWizardPage from './pages/Setup/SetupWizardPage';
 import { ConfirmProvider } from './hooks/useConfirm';
 import { apiError } from './utils/errorHandler';
 
@@ -130,6 +131,8 @@ export default function App() {
             {/* AI */}
             <Route path="ai/face-recognition" element={<FaceRecognitionPage />} />
             <Route path="ai/studio" element={<AiStudioPage />} />
+            {/* Setup Wizard */}
+            <Route path="setup" element={<SetupWizardPage />} />
           </Route>
           <Route path="/" element={<Navigate to="/admin" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />

@@ -107,22 +107,45 @@ public sealed class GuestUploadController(IMediator mediator) : ControllerBase
         IFormFile file,
         CancellationToken ct)
     {
+        // Strict session code validation — must be alphanumeric/dash/underscore only.
+        // Prevents path traversal (e.g. "..", "..%2F") when used in filesystem paths.
+        if (string.IsNullOrWhiteSpace(sessionCode) ||
+            !System.Text.RegularExpressions.Regex.IsMatch(sessionCode, @"^[A-Za-z0-9_-]{4,64}$"))
+        {
+            return BadRequest(ApiResponse<string>.Fail("Invalid session code."));
+        }
+
         if (file is null || file.Length == 0)
             return BadRequest(ApiResponse<string>.Fail("No file provided."));
 
         // Validate MIME type — only images accepted
         var allowed = new[] { "image/jpeg", "image/png", "image/webp", "image/heic" };
-        if (!allowed.Contains(file.ContentType.ToLowerInvariant()))
+        var contentType = file.ContentType.ToLowerInvariant();
+        if (!allowed.Contains(contentType))
             return BadRequest(ApiResponse<string>.Fail("Only image files (JPEG, PNG, WEBP, HEIC) are accepted."));
 
-        // Sanitise filename
-        var ext       = Path.GetExtension(file.FileName).ToLowerInvariant();
-        var safeName  = $"{Guid.NewGuid():N}{ext}";
+        // Derive extension from validated MIME type — never trust the client filename.
+        // This prevents extension spoofing (e.g. malware.exe with Content-Type: image/jpeg).
+        var ext = contentType switch
+        {
+            "image/jpeg" => ".jpg",
+            "image/png"  => ".png",
+            "image/webp" => ".webp",
+            "image/heic" => ".heic",
+            _            => ".bin"
+        };
+        var safeName = $"{Guid.NewGuid():N}{ext}";
 
-        // Derive storage path relative to event guest-uploads folder
-        var baseDir   = Path.Combine(AppContext.BaseDirectory, "guest-uploads", eventId.ToString(), sessionCode);
+        // Derive storage path relative to event guest-uploads folder.
+        // sessionCode has been validated above — safe for path construction.
+        var baseDir    = Path.Combine(AppContext.BaseDirectory, "guest-uploads", eventId.ToString(), sessionCode);
         Directory.CreateDirectory(baseDir);
-        var storedPath = Path.Combine(baseDir, safeName);
+
+        // Guard: verify the final path is within the intended base directory (defense-in-depth).
+        var storedPath    = Path.GetFullPath(Path.Combine(baseDir, safeName));
+        var canonicalBase = Path.GetFullPath(baseDir);
+        if (!storedPath.StartsWith(canonicalBase + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            return BadRequest(ApiResponse<string>.Fail("Invalid upload path."));
 
         await using (var stream = System.IO.File.Create(storedPath))
             await file.CopyToAsync(stream, ct);

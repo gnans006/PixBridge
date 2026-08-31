@@ -1,3 +1,5 @@
+using EventPhoto.Application.Common.Interfaces;
+using EventPhoto.Application.Common.Models;
 using EventPhoto.Domain.Common;
 using EventPhoto.Domain.Exceptions;
 using EventPhoto.Domain.Interfaces;
@@ -12,7 +14,11 @@ public sealed record UpdateBrandingCommand(
     string BrandTheme,
     string GalleryTheme,
     string QrTheme,
-    Guid? DefaultWatermarkProfileId) : IRequest<Result>;
+    Guid? DefaultWatermarkProfileId) : IRequest<Result>, IRequiresFeature
+{
+    /// <inheritdoc />
+    public string FeatureKey => Common.Models.FeatureKey.Branding;
+}
 
 /// <summary>Handles <see cref="UpdateBrandingCommand"/>.</summary>
 public sealed class UpdateBrandingCommandHandler(

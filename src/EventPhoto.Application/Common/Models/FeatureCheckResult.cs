@@ -41,4 +41,7 @@ public enum FeatureDenialCode
 
     /// <summary>The feature is not included in the current plan.</summary>
     FeatureNotInPlan = 4,
+
+    /// <summary>The feature has been operationally disabled by the studio administrator.</summary>
+    FeatureDisabled = 5,
 }

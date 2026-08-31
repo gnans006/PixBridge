@@ -71,7 +71,8 @@ public sealed class JwtTokenService : IJwtTokenService
                 ValidIssuer = _issuer,
                 ValidateAudience = true,
                 ValidAudience = _audience,
-                ClockSkew = TimeSpan.Zero
+                ValidateLifetime = true,   // reject expired tokens
+                ClockSkew = TimeSpan.Zero  // no tolerance window
             };
 
             var principal = handler.ValidateToken(token, parameters, out _);

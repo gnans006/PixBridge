@@ -61,6 +61,15 @@ public sealed class SubscriptionController(IMediator mediator) : ControllerBase
         return Ok(ApiResponse<string>.Ok("Trial extended by 15 days."));
     }
 
+    /// <summary>Returns the dynamic feature availability matrix for the current subscription.</summary>
+    [HttpGet("features")]
+    [ProducesResponseType(typeof(ApiResponse<FeatureStatusResponse>), 200)]
+    public async Task<IActionResult> GetFeatures(CancellationToken ct)
+    {
+        var result = await mediator.Send(new GetFeatureStatusQuery(), ct);
+        return Ok(ApiResponse<FeatureStatusResponse>.Ok(result.Value!));
+    }
+
     // ── Mapping ──────────────────────────────────────────────────────────────
 
     private static SubscriptionResponse ToResponse(Domain.Entities.Subscription s) => new(

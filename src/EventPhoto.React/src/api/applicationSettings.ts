@@ -29,6 +29,12 @@ export interface ApplicationSettings {
   defaultWatermarkProfileId?: string;
   createdAt: string;
   updatedAt: string;
+  // Phase 8 — Setup Wizard
+  isSetupComplete: boolean;
+  isPasswordChanged: boolean;
+  photoStoragePath?: string;
+  cacheStoragePath?: string;
+  setupCompletedAt?: string;
 }
 
 export interface UpdateApplicationSettingsRequest {
@@ -77,6 +83,33 @@ export interface UpdateBrandingRequest {
   galleryTheme: string;
   qrTheme: string;
   defaultWatermarkProfileId?: string | null;
+  // Phase 8 — Setup Wizard
+  isSetupComplete: boolean;
+  isPasswordChanged: boolean;
+  photoStoragePath?: string;
+  cacheStoragePath?: string;
+  setupCompletedAt?: string;
+}
+
+export interface SetupStatus {
+  isSetupComplete: boolean;
+  isPasswordChanged: boolean;
+  hasStudioName: boolean;
+  hasLogoUploaded: boolean;
+  hasStoragePath: boolean;
+  hasLicenseActivated: boolean;
+  completedRequiredSteps: number;
+  totalRequiredSteps: number;
+}
+
+export interface StoragePathValidation {
+  isValid: boolean;
+  exists: boolean;
+  isWritable: boolean;
+  wasCreated: boolean;
+  freeSpaceGb: number;
+  warningMessage: string | null;
+  errorMessage: string | null;
 }
 
 export const applicationSettingsApi = {
@@ -125,5 +158,28 @@ export const applicationSettingsApi = {
       { url },
     );
     return res.data.data!;
+  },
+
+  // ── Setup Wizard ──────────────────────────────────────────────────────────
+
+  async getSetupStatus(): Promise<SetupStatus> {
+    const res = await apiClient.get<ApiResponse<SetupStatus>>('/settings/setup-status');
+    return res.data.data!;
+  },
+
+  async validateStoragePath(path: string, type: 'photos' | 'cache'): Promise<StoragePathValidation> {
+    const res = await apiClient.post<ApiResponse<StoragePathValidation>>(
+      '/settings/validate-storage-path',
+      { path, pathType: type === 'photos' ? 0 : 1 },
+    );
+    return res.data.data!;
+  },
+
+  async saveStoragePaths(photoStoragePath: string, cacheStoragePath: string): Promise<void> {
+    await apiClient.put('/settings/storage-paths', { photoStoragePath, cacheStoragePath });
+  },
+
+  async completeSetup(): Promise<void> {
+    await apiClient.post('/settings/complete-setup', {});
   },
 };

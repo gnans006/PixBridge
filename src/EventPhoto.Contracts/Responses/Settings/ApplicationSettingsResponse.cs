@@ -28,4 +28,11 @@ public sealed record ApplicationSettingsResponse(
     string QrTheme,
     Guid? DefaultWatermarkProfileId,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    // Phase 8 — Setup Wizard
+    bool IsSetupComplete,
+    bool IsPasswordChanged,
+    string? PhotoStoragePath,
+    string? CacheStoragePath,
+    DateTimeOffset? SetupCompletedAt);
+

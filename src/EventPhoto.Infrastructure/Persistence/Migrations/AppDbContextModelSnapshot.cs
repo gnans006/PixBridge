@@ -107,6 +107,11 @@ namespace EventPhoto.Infrastructure.Persistence.Migrations
                         .HasDefaultValue("dark")
                         .HasColumnName("brand_theme");
 
+                    b.Property<string>("CacheStoragePath")
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)")
+                        .HasColumnName("cache_storage_path");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -157,6 +162,24 @@ namespace EventPhoto.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("instagram");
 
+                    b.Property<bool>("IsFaceSearchEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_face_search_enabled");
+
+                    b.Property<bool>("IsPasswordChanged")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_password_changed");
+
+                    b.Property<bool>("IsSetupComplete")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_setup_complete");
+
                     b.Property<string>("LogoPath")
                         .HasMaxLength(1024)
                         .HasColumnType("character varying(1024)")
@@ -166,6 +189,11 @@ namespace EventPhoto.Infrastructure.Persistence.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)")
                         .HasColumnName("phone");
+
+                    b.Property<string>("PhotoStoragePath")
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)")
+                        .HasColumnName("photo_storage_path");
 
                     b.Property<string>("PrimaryColor")
                         .IsRequired()
@@ -206,6 +234,10 @@ namespace EventPhoto.Infrastructure.Persistence.Migrations
                     b.Property<int>("ServerPort")
                         .HasColumnType("integer")
                         .HasColumnName("server_port");
+
+                    b.Property<DateTimeOffset?>("SetupCompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("setup_completed_at");
 
                     b.Property<string>("StudioName")
                         .IsRequired()
