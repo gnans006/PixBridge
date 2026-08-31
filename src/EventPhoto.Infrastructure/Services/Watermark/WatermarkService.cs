@@ -99,7 +99,7 @@ public sealed class WatermarkService(ILogger<WatermarkService> logger) : IWaterm
                         && !string.IsNullOrWhiteSpace(resolvedLogoPath)
                         && File.Exists(resolvedLogoPath))
                     {
-                        await OverlayLogoAsync(image, resolvedLogoPath, cancellationToken);
+                        await OverlayLogoAsync(image, resolvedLogoPath, config.LogoPosition, config.LogoOpacity, cancellationToken);
                     }
                 }
             }
@@ -529,20 +529,44 @@ public sealed class WatermarkService(ILogger<WatermarkService> logger) : IWaterm
     private static async Task OverlayLogoAsync(
         Image<Rgba32> image,
         string logoPath,
+        LogoPosition position,
+        float logoOpacity,
         CancellationToken cancellationToken)
     {
         using var logo = await Image.LoadAsync<Rgba32>(logoPath, cancellationToken);
 
-        var targetWidth = (int)(image.Width * LogoWidthPercent);
+        var targetWidth  = (int)(image.Width * LogoWidthPercent);
         var targetHeight = (int)(logo.Height * ((float)targetWidth / logo.Width));
-
         logo.Mutate(ctx => ctx.Resize(targetWidth, targetHeight));
 
         var margin = (int)(Math.Min(image.Width, image.Height) * MarginPercent);
-        var x = image.Width - targetWidth - margin;
-        var y = image.Height - targetHeight - margin;
+        var (x, y) = ComputeLogoOrigin(position, image.Width, image.Height, targetWidth, targetHeight, margin);
 
-        image.Mutate(ctx => ctx.DrawImage(logo, new Point(x, y), 1f));
+        image.Mutate(ctx => ctx.DrawImage(logo, new Point(x, y), logoOpacity));
+    }
+
+    /// <summary>
+    /// Computes the top-left pixel origin of the logo based on the requested <see cref="LogoPosition"/>.
+    /// </summary>
+    private static (int X, int Y) ComputeLogoOrigin(
+        LogoPosition position,
+        int imgW, int imgH,
+        int logoW, int logoH,
+        int margin)
+    {
+        var x = position switch
+        {
+            LogoPosition.TopLeft    or LogoPosition.MiddleLeft  or LogoPosition.BottomLeft   => margin,
+            LogoPosition.TopCenter  or LogoPosition.Center      or LogoPosition.BottomCenter => (imgW - logoW) / 2,
+            _                                                                                 => imgW - logoW - margin,
+        };
+        var y = position switch
+        {
+            LogoPosition.TopLeft    or LogoPosition.TopCenter    or LogoPosition.TopRight    => margin,
+            LogoPosition.MiddleLeft or LogoPosition.Center       or LogoPosition.MiddleRight => (imgH - logoH) / 2,
+            _                                                                                 => imgH - logoH - margin,
+        };
+        return (x, y);
     }
 }
 

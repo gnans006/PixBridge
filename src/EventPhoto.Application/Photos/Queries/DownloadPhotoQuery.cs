@@ -100,6 +100,8 @@ public sealed class DownloadPhotoQueryHandler(
                 wmc.BackgroundOpacity,
                 wmc.LogoPath,
                 wmc.UseStudioLogo,
+                wmc.LogoPosition.ToString(),
+                wmc.LogoOpacity,
                 appSettings.LogoPath);
 
             var cachedPath = watermarkCache.GetCachedPath(photo.Id, photo.EventId, configHash);

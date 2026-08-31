@@ -117,6 +117,10 @@ export type WatermarkMode =
 export type WatermarkStyle = 'Corner' | 'Center' | 'Diagonal' | 'RepeatedPattern' | 'BottomRibbon';
 
 export type WatermarkScale = 'Small' | 'Medium' | 'Large' | 'Auto';
+export type LogoPosition =
+  | 'TopLeft' | 'TopCenter' | 'TopRight'
+  | 'MiddleLeft' | 'Center' | 'MiddleRight'
+  | 'BottomLeft' | 'BottomCenter' | 'BottomRight';
 
 export interface WatermarkConfigResponse {
   id: string;
@@ -130,6 +134,8 @@ export interface WatermarkConfigResponse {
   template?: string;
   logoPath?: string;
   useStudioLogo: boolean;
+  logoPosition: LogoPosition;
+  logoOpacity: number;
   includeStudioName: boolean;
   includeEventName: boolean;
   includeDownloadDate: boolean;
@@ -152,6 +158,8 @@ export interface UpsertWatermarkConfigRequest {
   template?: string;
   logoPath?: string;
   useStudioLogo: boolean;
+  logoPosition: LogoPosition;
+  logoOpacity: number;
   includeStudioName: boolean;
   includeEventName: boolean;
   includeDownloadDate: boolean;

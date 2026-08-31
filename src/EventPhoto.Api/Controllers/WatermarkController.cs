@@ -64,6 +64,8 @@ public sealed class WatermarkController(IMediator mediator, ILogger<WatermarkCon
                 request.Template,
                 request.LogoPath,
                 request.UseStudioLogo,
+                request.LogoPosition,
+                request.LogoOpacity,
                 request.IncludeStudioName,
                 request.IncludeEventName,
                 request.IncludeDownloadDate,

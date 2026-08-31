@@ -267,6 +267,8 @@ public sealed class WatermarkCacheService : IWatermarkCacheService
         float backgroundOpacity,
         string? logoPath,
         bool useStudioLogo,
+        string logoPosition,
+        float logoOpacity,
         string? studioLogoPath)
     {
         // Stable canonical string — order matters, separator prevents collision.
@@ -284,6 +286,8 @@ public sealed class WatermarkCacheService : IWatermarkCacheService
             backgroundOpacity.ToString("F4"),
             logoPath ?? string.Empty,
             useStudioLogo.ToString(),
+            logoPosition,
+            logoOpacity.ToString("F4"),
             studioLogoPath ?? string.Empty);
 
         var hashBytes = SHA256.HashData(Encoding.UTF8.GetBytes(input));

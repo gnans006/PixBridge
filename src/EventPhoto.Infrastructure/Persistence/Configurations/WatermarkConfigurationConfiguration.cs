@@ -1,4 +1,5 @@
 using EventPhoto.Domain.Entities;
+using EventPhoto.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -66,6 +67,19 @@ public sealed class WatermarkConfigurationConfiguration : IEntityTypeConfigurati
             .HasColumnName("use_studio_logo")
             .IsRequired()
             .HasDefaultValue(false);
+
+        builder.Property(w => w.LogoPosition)
+            .HasColumnName("logo_position")
+            .HasConversion<string>()
+            .HasMaxLength(30)
+            .IsRequired()
+            .HasDefaultValue(LogoPosition.BottomRight)
+            .HasSentinel(LogoPosition.TopLeft);
+
+        builder.Property(w => w.LogoOpacity)
+            .HasColumnName("logo_opacity")
+            .IsRequired()
+            .HasDefaultValue(1.0f);
 
         builder.Property(w => w.TextColor)
             .HasColumnName("text_color")

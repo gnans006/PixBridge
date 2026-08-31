@@ -43,25 +43,15 @@ public sealed class GetWatermarkConfigQueryHandler(
 
     private static WatermarkConfigResponse MapToResponse(WatermarkConfiguration c) =>
         new(
-            c.Id,
-            c.EventId,
-            c.Enabled,
-            c.Mode.ToString(),
-            c.Style.ToString(),
-            c.Opacity,
-            c.Scale.ToString(),
-            c.CustomText,
-            c.Template,
-            c.LogoPath,
+            c.Id, c.EventId, c.Enabled,
+            c.Mode.ToString(), c.Style.ToString(),
+            c.Opacity, c.Scale.ToString(),
+            c.CustomText, c.Template, c.LogoPath,
             c.UseStudioLogo,
-            c.IncludeStudioName,
-            c.IncludeEventName,
-            c.IncludeDownloadDate,
-            c.ApplyOnDownload,
-            c.TextColor,
-            c.FontName,
-            c.BackgroundOpacity,
-            c.ApplyOnPreview,
-            c.CreatedAt,
-            c.UpdatedAt);
+            c.LogoPosition.ToString(), c.LogoOpacity,
+            c.IncludeStudioName, c.IncludeEventName,
+            c.IncludeDownloadDate, c.ApplyOnDownload,
+            c.TextColor, c.FontName,
+            c.BackgroundOpacity, c.ApplyOnPreview,
+            c.CreatedAt, c.UpdatedAt);
 }

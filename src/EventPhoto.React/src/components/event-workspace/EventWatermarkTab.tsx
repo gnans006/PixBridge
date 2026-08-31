@@ -59,6 +59,8 @@ export function EventWatermarkTab({ workspace }: EventWatermarkTabProps) {
     template: existing?.template ?? '{StudioName} · {EventName}',
     logoPath: existing?.logoPath ?? '',
     useStudioLogo: existing?.useStudioLogo ?? false,
+    logoPosition: existing?.logoPosition ?? 'BottomRight',
+    logoOpacity: existing?.logoOpacity ?? 1.0,
     includeStudioName: existing?.includeStudioName ?? true,
     includeEventName: existing?.includeEventName ?? false,
     includeDownloadDate: existing?.includeDownloadDate ?? false,
@@ -232,6 +234,33 @@ export function EventWatermarkTab({ workspace }: EventWatermarkTabProps) {
                     )}
                   />
                 )}
+
+                {/* Logo position grid — shown when any logo is active */}
+                {(watched.useStudioLogo || watched.logoPath) && (
+                  <>
+                    <Controller
+                      control={control}
+                      name="logoPosition"
+                      render={({ field }) => (
+                        <LogoPositionPicker
+                          value={field.value ?? 'BottomRight'}
+                          onChange={(v) => { field.onChange(v); setDirty(true); }}
+                        />
+                      )}
+                    />
+
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400">
+                        Logo Opacity — <span className="text-amber-400">{Math.round((watched.logoOpacity ?? 1) * 100)}%</span>
+                      </label>
+                      <input
+                        {...register('logoOpacity', { valueAsNumber: true, onChange: () => setDirty(true) })}
+                        type="range" min={0.05} max={1} step={0.05}
+                        className="w-full accent-amber-500"
+                      />
+                    </div>
+                  </>
+                )}
               </div>
             )}
 
@@ -388,5 +417,46 @@ function SmallToggle({ label, checked, onChange }: { label: string; checked: boo
       <div className={`h-4 w-4 rounded-full border-2 ${checked ? 'border-amber-400 bg-amber-400' : 'border-slate-600'}`} />
       <span className="text-xs font-medium">{label}</span>
     </button>
+  );
+}
+
+type LogoPos = 'TopLeft' | 'TopCenter' | 'TopRight' | 'MiddleLeft' | 'Center' | 'MiddleRight' | 'BottomLeft' | 'BottomCenter' | 'BottomRight';
+
+const LOGO_POSITIONS: { value: LogoPos; label: string }[] = [
+  { value: 'TopLeft',     label: '↖' },
+  { value: 'TopCenter',   label: '↑' },
+  { value: 'TopRight',    label: '↗' },
+  { value: 'MiddleLeft',  label: '←' },
+  { value: 'Center',      label: '⊕' },
+  { value: 'MiddleRight', label: '→' },
+  { value: 'BottomLeft',  label: '↙' },
+  { value: 'BottomCenter',label: '↓' },
+  { value: 'BottomRight', label: '↘' },
+];
+
+function LogoPositionPicker({ value, onChange }: { value: LogoPos; onChange: (v: LogoPos) => void }) {
+  return (
+    <div className="space-y-1.5">
+      <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400">Logo Position</label>
+      <div className="grid grid-cols-3 gap-1.5">
+        {LOGO_POSITIONS.map((pos) => (
+          <button
+            key={pos.value}
+            type="button"
+            onClick={() => onChange(pos.value)}
+            title={pos.value.replace(/([A-Z])/g, ' $1').trim()}
+            className={`flex items-center justify-center rounded-lg border py-2 text-lg font-bold transition-colors
+              ${value === pos.value
+                ? 'border-amber-500 bg-amber-500/20 text-amber-400'
+                : 'border-slate-700 text-slate-500 hover:border-slate-500 hover:text-slate-300'}`}
+          >
+            {pos.label}
+          </button>
+        ))}
+      </div>
+      <p className="text-xs text-slate-500">
+        Position applies to Corner, Center, Diagonal styles. Ribbon style always pins logo left.
+      </p>
+    </div>
   );
 }

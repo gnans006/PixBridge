@@ -1330,10 +1330,24 @@ namespace EventPhoto.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("include_studio_name");
 
+                    b.Property<float>("LogoOpacity")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("real")
+                        .HasDefaultValue(1f)
+                        .HasColumnName("logo_opacity");
+
                     b.Property<string>("LogoPath")
                         .HasMaxLength(1024)
                         .HasColumnType("character varying(1024)")
                         .HasColumnName("logo_path");
+
+                    b.Property<string>("LogoPosition")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasDefaultValue("BottomRight")
+                        .HasColumnName("logo_position");
 
                     b.Property<string>("Mode")
                         .IsRequired()

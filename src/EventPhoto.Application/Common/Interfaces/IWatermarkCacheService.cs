@@ -92,6 +92,8 @@ public interface IWatermarkCacheService
         float backgroundOpacity,
         string? logoPath,
         bool useStudioLogo,
+        string logoPosition,
+        float logoOpacity,
         string? studioLogoPath);
 }
 

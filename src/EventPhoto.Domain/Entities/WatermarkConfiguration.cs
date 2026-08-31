@@ -62,6 +62,19 @@ public sealed class WatermarkConfiguration : AggregateRoot
     public bool UseStudioLogo { get; private set; }
 
     /// <summary>
+    /// Gets the position of the logo overlay on the image.
+    /// Applies to Corner, Center, Diagonal, and RepeatedPattern styles.
+    /// For BottomRibbon the logo is always anchored left of the ribbon text.
+    /// </summary>
+    public LogoPosition LogoPosition { get; private set; } = LogoPosition.BottomRight;
+
+    /// <summary>
+    /// Gets the opacity of the logo layer (0.0 = fully transparent, 1.0 = fully opaque).
+    /// Independent of the text watermark opacity.
+    /// </summary>
+    public float LogoOpacity { get; private set; } = 1.0f;
+
+    /// <summary>
     /// When <see langword="true"/> and a branding mode is active, the studio name from
     /// system settings is included in the watermark text.
     /// </summary>
@@ -140,6 +153,8 @@ public sealed class WatermarkConfiguration : AggregateRoot
             FontName = "Montserrat",
             BackgroundOpacity = 0.20f,
             UseStudioLogo = false,
+            LogoPosition = LogoPosition.BottomRight,
+            LogoOpacity = 1.0f,
         };
     }
 
@@ -158,6 +173,8 @@ public sealed class WatermarkConfiguration : AggregateRoot
         string? template,
         string? logoPath,
         bool useStudioLogo,
+        LogoPosition logoPosition,
+        float logoOpacity,
         bool includeStudioName,
         bool includeEventName,
         bool includeDownloadDate,
@@ -175,6 +192,11 @@ public sealed class WatermarkConfiguration : AggregateRoot
         if (backgroundOpacity is < 0f or > 1f)
         {
             throw new DomainException("BackgroundOpacity must be between 0.0 and 1.0.");
+        }
+
+        if (logoOpacity is < 0f or > 1f)
+        {
+            throw new DomainException("LogoOpacity must be between 0.0 and 1.0.");
         }
 
         if (mode == WatermarkMode.CustomText && string.IsNullOrWhiteSpace(customText))
@@ -196,6 +218,8 @@ public sealed class WatermarkConfiguration : AggregateRoot
         Template = template?.Trim();
         LogoPath = logoPath?.Trim();
         UseStudioLogo = useStudioLogo;
+        LogoPosition = logoPosition;
+        LogoOpacity = logoOpacity;
         IncludeStudioName = includeStudioName;
         IncludeEventName = includeEventName;
         IncludeDownloadDate = includeDownloadDate;

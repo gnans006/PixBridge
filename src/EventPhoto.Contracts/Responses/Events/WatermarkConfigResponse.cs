@@ -15,6 +15,8 @@ public sealed record WatermarkConfigResponse(
     string? Template,
     string? LogoPath,
     bool UseStudioLogo,
+    string LogoPosition,
+    float LogoOpacity,
     bool IncludeStudioName,
     bool IncludeEventName,
     bool IncludeDownloadDate,

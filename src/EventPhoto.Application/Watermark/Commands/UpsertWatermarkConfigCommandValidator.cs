@@ -65,5 +65,8 @@ public sealed class UpsertWatermarkConfigCommandValidator : AbstractValidator<Up
 
         RuleFor(x => x.BackgroundOpacity)
             .InclusiveBetween(0f, 1f).WithMessage("BackgroundOpacity must be between 0.0 and 1.0.");
+
+        RuleFor(x => x.LogoOpacity)
+            .InclusiveBetween(0f, 1f).WithMessage("LogoOpacity must be between 0.0 and 1.0.");
     }
 }
