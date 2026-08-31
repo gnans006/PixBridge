@@ -1,4 +1,5 @@
 using EventPhoto.Application.AiDiscovery.Commands;
+using EventPhoto.Application.Common.Interfaces;
 using EventPhoto.Domain.Enums;
 using EventPhoto.Domain.Interfaces;
 using MediatR;
@@ -173,6 +174,10 @@ public sealed class AiDiscoveryPipelineService : BackgroundService
     {
         using var scope = _scopeFactory.CreateScope();
         var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+
+        // Set job-scoped correlation ID so every log entry for this job is traceable
+        var correlationProvider = scope.ServiceProvider.GetRequiredService<ICorrelationIdProvider>();
+        correlationProvider.Set($"JOB-{jobId:N}".ToUpperInvariant());
 
         try
         {

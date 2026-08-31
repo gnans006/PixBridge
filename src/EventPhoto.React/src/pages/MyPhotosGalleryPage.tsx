@@ -1,7 +1,8 @@
 import { useParams } from 'react-router-dom';
 import { useInfiniteQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { faceSearchApi, type FaceSearchMatch } from '../api/faceSearch';
-import { Download, CheckCircle2 } from 'lucide-react';
+import { Download, CheckCircle2, Loader2 } from 'lucide-react';
 
 /**
  * MyPhotosGalleryPage — "Find My Photos™" results gallery.
@@ -11,6 +12,7 @@ import { Download, CheckCircle2 } from 'lucide-react';
 export default function MyPhotosGalleryPage() {
   const { sessionToken } = useParams<{ sessionToken: string }>();
   const PAGE_SIZE = 50;
+  const [isDownloadingAll, setIsDownloadingAll] = useState(false);
 
   const {
     data,
@@ -32,6 +34,30 @@ export default function MyPhotosGalleryPage() {
   const allMatches = data?.pages.flatMap(p => p.matches) ?? [];
   const totalMatches = data?.pages[0]?.totalMatches ?? 0;
   const searchDurationMs = data?.pages[0]?.searchDurationMs ?? 0;
+
+  // Downloads all matched photos sequentially using programmatic <a> clicks.
+  // Fetches all results (up to 500) first so even photos not yet scrolled into view are included.
+  const handleDownloadAll = async () => {
+    if (!sessionToken || isDownloadingAll) return;
+    setIsDownloadingAll(true);
+    try {
+      const res = await faceSearchApi.getResults(sessionToken, 1, 500);
+      const photos = res.data.data?.matches ?? [];
+      for (const photo of photos) {
+        const link = document.createElement('a');
+        link.href = photo.downloadUrl;
+        link.download = photo.fileName;
+        link.style.display = 'none';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        // Small delay between clicks — prevents browser treating them as pop-ups
+        await new Promise(resolve => setTimeout(resolve, 400));
+      }
+    } finally {
+      setIsDownloadingAll(false);
+    }
+  };
 
   if (isLoading) {
     return (
@@ -78,15 +104,13 @@ export default function MyPhotosGalleryPage() {
                 <div className="mt-4 flex justify-center gap-3">
                   <button
                     type="button"
-                    onClick={() => {
-                      allMatches.forEach((m) => {
-                        window.open(m.downloadUrl, '_blank', 'noopener,noreferrer');
-                      });
-                    }}
-                    className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 px-5 py-2.5 text-sm font-semibold text-white transition-colors"
+                    onClick={handleDownloadAll}
+                    disabled={isDownloadingAll}
+                    className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 disabled:cursor-not-allowed px-5 py-2.5 text-sm font-semibold text-white transition-colors"
                   >
-                    <Download className="h-4 w-4" />
-                    Download All
+                    {isDownloadingAll
+                      ? <><Loader2 className="h-4 w-4 animate-spin" /> Downloading…</>
+                      : <><Download className="h-4 w-4" /> Download All</>}
                   </button>
                 </div>
               )}

@@ -76,12 +76,19 @@ public sealed class PhotosController : ControllerBase
     /// <summary>Returns the thumbnail image for a photo.</summary>
     [HttpGet("{id:guid}/thumbnail")]
     [ProducesResponseType(typeof(FileResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetThumbnail(Guid id, CancellationToken cancellationToken)
+    public async Task<IActionResult> GetThumbnail(
+        Guid id,
+        [FromQuery] string? sessionToken,
+        CancellationToken cancellationToken)
     {
         var photo = await _photoRepository.GetByIdAsync(id, cancellationToken);
         if (photo is null)
             return NotFound(ApiResponse.Fail($"Photo '{id}' was not found."));
+
+        var restriction = await EnforceDownloadRestrictionAsync(id, photo.EventId, sessionToken, "view", cancellationToken);
+        if (restriction is not null) return restriction;
 
         if (!System.IO.File.Exists(photo.ThumbnailPath))
             return NotFound(ApiResponse.Fail("Thumbnail not yet available."));
@@ -93,12 +100,19 @@ public sealed class PhotosController : ControllerBase
     /// <summary>Views the full-resolution photo without recording a download.</summary>
     [HttpGet("{id:guid}/view")]
     [ProducesResponseType(typeof(FileResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> ViewPhoto(Guid id, CancellationToken cancellationToken)
+    public async Task<IActionResult> ViewPhoto(
+        Guid id,
+        [FromQuery] string? sessionToken,
+        CancellationToken cancellationToken)
     {
         var photo = await _photoRepository.GetByIdAsync(id, cancellationToken);
         if (photo is null)
             return NotFound(ApiResponse.Fail($"Photo '{id}' was not found."));
+
+        var restriction = await EnforceDownloadRestrictionAsync(id, photo.EventId, sessionToken, "view", cancellationToken);
+        if (restriction is not null) return restriction;
 
         if (!System.IO.File.Exists(photo.OriginalPath))
             return NotFound(ApiResponse.Fail("Photo file not found on disk."));
@@ -126,24 +140,8 @@ public sealed class PhotosController : ControllerBase
         if (photo is null)
             return NotFound(ApiResponse.Fail($"Photo '{id}' was not found."));
 
-        // Enforce face-search download restriction when configured on the event.
-        var eventEntity = await _eventRepository.GetByIdAsync(photo.EventId, cancellationToken);
-        if (eventEntity is not null && eventEntity.RestrictDownloadsToMatchedPhotos)
-        {
-            if (string.IsNullOrWhiteSpace(sessionToken))
-                return StatusCode(StatusCodes.Status403Forbidden,
-                    ApiResponse.Fail("A session token is required to download photos for this event."));
-
-            var session = await _sessionRepository.GetByTokenAsync(sessionToken, cancellationToken);
-            if (session is null || session.IsExpired)
-                return StatusCode(StatusCodes.Status403Forbidden,
-                    ApiResponse.Fail("Session not found or has expired."));
-
-            var isMatched = await _photoMatchRepository.IsPhotoMatchedInSessionAsync(session.Id, id, cancellationToken);
-            if (!isMatched)
-                return StatusCode(StatusCodes.Status403Forbidden,
-                    ApiResponse.Fail("You can only download photos you appear in."));
-        }
+        var restriction = await EnforceDownloadRestrictionAsync(id, photo.EventId, sessionToken, "download", cancellationToken);
+        if (restriction is not null) return restriction;
 
         var ipAddress = HttpContext.Connection.RemoteIpAddress?.ToString();
         var userAgent = Request.Headers.UserAgent.ToString();
@@ -156,13 +154,45 @@ public sealed class PhotosController : ControllerBase
             return NotFound(ApiResponse.Fail(result.Error));
 
         var download = result.Value;
-
-        // Prefer streaming directly from disk (PhysicalFile) — zero RAM allocation.
-        // Fall back to in-memory bytes only if no file path is available.
         if (download.FilePath is not null)
             return PhysicalFile(download.FilePath, download.MimeType, download.FileName);
 
         return File(download.Data!, download.MimeType, download.FileName);
+    }
+
+    // ── Private helpers ───────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Enforces <c>RestrictDownloadsToMatchedPhotos</c> for thumbnail, view, and download endpoints.
+    /// Returns a 403 <see cref="IActionResult"/> when access is denied; returns <c>null</c> when access is allowed.
+    /// Unrestricted events always return <c>null</c> immediately.
+    /// </summary>
+    private async Task<IActionResult?> EnforceDownloadRestrictionAsync(
+        Guid photoId,
+        Guid eventId,
+        string? sessionToken,
+        string context,
+        CancellationToken cancellationToken)
+    {
+        var eventEntity = await _eventRepository.GetByIdAsync(eventId, cancellationToken);
+        if (eventEntity is null || !eventEntity.RestrictDownloadsToMatchedPhotos)
+            return null;
+
+        if (string.IsNullOrWhiteSpace(sessionToken))
+            return StatusCode(StatusCodes.Status403Forbidden,
+                ApiResponse.Fail($"A session token is required to {context} photos for this event."));
+
+        var session = await _sessionRepository.GetByTokenAsync(sessionToken, cancellationToken);
+        if (session is null || session.IsExpired)
+            return StatusCode(StatusCodes.Status403Forbidden,
+                ApiResponse.Fail("Session not found or has expired."));
+
+        var isMatched = await _photoMatchRepository.IsPhotoMatchedInSessionAsync(session.Id, photoId, cancellationToken);
+        if (!isMatched)
+            return StatusCode(StatusCodes.Status403Forbidden,
+                ApiResponse.Fail("You can only access photos you appear in."));
+
+        return null;
     }
 
     /// <summary>Deletes a photo and its associated files.</summary>

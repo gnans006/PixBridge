@@ -19,6 +19,17 @@ Log.Logger = new LoggerConfiguration()
     .ReadFrom.Configuration(builder.Configuration)
     .Enrich.FromLogContext()
     .Enrich.WithProperty("Application", "PixBridge")
+    // Route PixBridge.Security category to dedicated security log file.
+    // Filter.ByIncludingOnly with a predicate requires no extra NuGet packages.
+    .WriteTo.Logger(lc => lc
+        .Filter.ByIncludingOnly(e =>
+            e.Properties.TryGetValue("SourceContext", out var sc) &&
+            sc.ToString().Contains("PixBridge.Security"))
+        .WriteTo.File(
+            path: "logs/security-.log",
+            rollingInterval: Serilog.RollingInterval.Day,
+            retainedFileCountLimit: 30,
+            outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] {CorrelationId} {Message:lj} {Properties:j}{NewLine}{Exception}"))
     .CreateLogger();
 
 builder.Host.UseWindowsService(options =>
