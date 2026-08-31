@@ -12,7 +12,6 @@ using Microsoft.AspNetCore.RateLimiting;
 using Serilog;
 using System.Threading.RateLimiting;
 using EventPhoto.Infrastructure.Services;
-
 var builder = WebApplication.CreateBuilder(args);
 builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
 
@@ -33,6 +32,11 @@ builder.Services.AddInfrastructureServices(builder.Configuration);
 builder.Services.AddSignalR();
 builder.Services.AddScoped<IPhotoNotificationService, PhotoNotificationService>();
 builder.Services.AddScoped<IFaceNotificationService, FaceNotificationService>();
+
+// Correlation and current user — consumed by GlobalExceptionMiddleware and LoggingBehavior
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICorrelationIdProvider, CorrelationIdProvider>();
+builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 builder.Services.AddJwtAuthentication(builder.Configuration);
 builder.Services.AddAuthorization(options =>
 {
@@ -180,8 +184,15 @@ using (var scope = app.Services.CreateScope())
     }
 }
 
+// ── Middleware pipeline ───────────────────────────────────────────────────────
+// ORDER IS CRITICAL — do not reorder without reviewing the architecture doc.
+// [1] CorrelationId must be first: pushes REQ-{GUID} into Serilog LogContext so
+//     every subsequent log entry for this request includes the correlation ID.
+// [2] Serilog request logging wraps the rest of the pipeline — logs final status.
+// [3] GlobalException must be inside Serilog scope so exception responses are logged.
+app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseSerilogRequestLogging();
-app.UseMiddleware<ExceptionHandlingMiddleware>();
+app.UseMiddleware<GlobalExceptionMiddleware>();
 
 // ── Reverse-proxy support ─────────────────────────────────────────────────────
 // Required for Caddy, nginx, IIS ARR, and Cloudflare deployments so that

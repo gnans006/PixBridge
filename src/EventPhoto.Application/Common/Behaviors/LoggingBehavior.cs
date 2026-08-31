@@ -1,3 +1,4 @@
+using EventPhoto.Application.Common.Interfaces;
 using MediatR;
 using Microsoft.Extensions.Logging;
 using System.Diagnostics;
@@ -5,13 +6,19 @@ using System.Diagnostics;
 namespace EventPhoto.Application.Common.Behaviors;
 
 /// <summary>
-/// MediatR pipeline behavior that logs the execution time of every request.
-/// Requests that take longer than 500 ms are logged as warnings.
+/// MediatR pipeline behavior that logs every request's lifecycle:
+/// started, completed (with duration), slow-request warning, and failure.
+///
+/// <para>All log entries include <c>CorrelationId</c> and <c>UserId</c> for full traceability.
+/// Request object properties are never serialized — only the request type name is logged
+/// to prevent sensitive data (passwords, selfie bytes, tokens) from leaking into logs.</para>
 /// </summary>
 /// <typeparam name="TRequest">The request type.</typeparam>
 /// <typeparam name="TResponse">The response type.</typeparam>
 public sealed class LoggingBehavior<TRequest, TResponse>(
-    ILogger<LoggingBehavior<TRequest, TResponse>> logger)
+    ILogger<LoggingBehavior<TRequest, TResponse>> logger,
+    ICorrelationIdProvider correlationIdProvider,
+    ICurrentUserService currentUser)
     : IPipelineBehavior<TRequest, TResponse>
     where TRequest : notnull
 {
@@ -24,8 +31,12 @@ public sealed class LoggingBehavior<TRequest, TResponse>(
         CancellationToken cancellationToken)
     {
         var requestName = typeof(TRequest).Name;
+        var correlationId = correlationIdProvider.CorrelationId;
+        var userId = currentUser.UserId;
 
-        logger.LogInformation("Handling {RequestType}", requestName);
+        logger.LogInformation(
+            "Request started {RequestType} | CorrelationId={CorrelationId} | UserId={UserId}",
+            requestName, correlationId, userId);
 
         var sw = Stopwatch.StartNew();
         TResponse response;
@@ -39,9 +50,8 @@ public sealed class LoggingBehavior<TRequest, TResponse>(
             sw.Stop();
             logger.LogError(
                 ex,
-                "Request {RequestType} failed after {ElapsedMs} ms",
-                requestName,
-                sw.ElapsedMilliseconds);
+                "Request failed {RequestType} after {ElapsedMs}ms | ExceptionType={ExceptionType} | CorrelationId={CorrelationId} | UserId={UserId}",
+                requestName, sw.ElapsedMilliseconds, ex.GetType().Name, correlationId, userId);
             throw;
         }
 
@@ -50,18 +60,17 @@ public sealed class LoggingBehavior<TRequest, TResponse>(
         if (sw.ElapsedMilliseconds > SlowRequestThresholdMs)
         {
             logger.LogWarning(
-                "Slow request detected: {RequestType} took {ElapsedMs} ms",
-                requestName,
-                sw.ElapsedMilliseconds);
+                "Slow request {RequestType} took {ElapsedMs}ms (threshold={ThresholdMs}ms) | CorrelationId={CorrelationId} | UserId={UserId}",
+                requestName, sw.ElapsedMilliseconds, SlowRequestThresholdMs, correlationId, userId);
         }
         else
         {
             logger.LogInformation(
-                "Handled {RequestType} in {ElapsedMs} ms",
-                requestName,
-                sw.ElapsedMilliseconds);
+                "Request completed {RequestType} in {ElapsedMs}ms | CorrelationId={CorrelationId} | UserId={UserId}",
+                requestName, sw.ElapsedMilliseconds, correlationId, userId);
         }
 
         return response;
     }
 }
+

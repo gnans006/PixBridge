@@ -26,5 +26,11 @@ builder.Services.AddWorkerServices();
 builder.Services.AddSingleton<IPhotoNotificationService, NoOpPhotoNotificationService>();
 builder.Services.AddSingleton<IFaceNotificationService, NoOpFaceNotificationService>();
 
+// Correlation and user context — required by LoggingBehavior in the MediatR pipeline.
+// Worker has no HTTP context: NullCurrentUserService returns null for all identity properties,
+// and WorkerCorrelationIdProvider starts as "unknown" until a job dispatcher calls Set("JOB-{id}").
+builder.Services.AddScoped<ICorrelationIdProvider, WorkerCorrelationIdProvider>();
+builder.Services.AddScoped<ICurrentUserService, NullCurrentUserService>();
+
 var host = builder.Build();
 await host.RunAsync();
