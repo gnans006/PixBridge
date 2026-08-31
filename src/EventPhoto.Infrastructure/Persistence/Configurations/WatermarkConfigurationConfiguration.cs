@@ -62,6 +62,11 @@ public sealed class WatermarkConfigurationConfiguration : IEntityTypeConfigurati
             .HasColumnName("logo_path")
             .HasMaxLength(1024);
 
+        builder.Property(w => w.UseStudioLogo)
+            .HasColumnName("use_studio_logo")
+            .IsRequired()
+            .HasDefaultValue(false);
+
         builder.Property(w => w.TextColor)
             .HasColumnName("text_color")
             .HasMaxLength(20)

@@ -21,6 +21,7 @@ public sealed record UpsertWatermarkConfigCommand(
     string? CustomText,
     string? Template,
     string? LogoPath,
+    bool UseStudioLogo,
     bool IncludeStudioName,
     bool IncludeEventName,
     bool IncludeDownloadDate,
@@ -73,6 +74,7 @@ public sealed class UpsertWatermarkConfigCommandHandler(
             config.Update(
                 request.Enabled, mode, style, request.Opacity, scale,
                 request.CustomText, request.Template, request.LogoPath,
+                request.UseStudioLogo,
                 request.IncludeStudioName, request.IncludeEventName,
                 request.IncludeDownloadDate, request.ApplyOnDownload,
                 request.TextColor, request.FontName,
@@ -85,6 +87,7 @@ public sealed class UpsertWatermarkConfigCommandHandler(
             config.Update(
                 request.Enabled, mode, style, request.Opacity, scale,
                 request.CustomText, request.Template, request.LogoPath,
+                request.UseStudioLogo,
                 request.IncludeStudioName, request.IncludeEventName,
                 request.IncludeDownloadDate, request.ApplyOnDownload,
                 request.TextColor, request.FontName,
@@ -108,6 +111,7 @@ public sealed class UpsertWatermarkConfigCommandHandler(
             c.Mode.ToString(), c.Style.ToString(),
             c.Opacity, c.Scale.ToString(),
             c.CustomText, c.Template, c.LogoPath,
+            c.UseStudioLogo,
             c.IncludeStudioName, c.IncludeEventName,
             c.IncludeDownloadDate, c.ApplyOnDownload,
             c.TextColor, c.FontName,

@@ -129,6 +129,7 @@ export interface WatermarkConfigResponse {
   customText?: string;
   template?: string;
   logoPath?: string;
+  useStudioLogo: boolean;
   includeStudioName: boolean;
   includeEventName: boolean;
   includeDownloadDate: boolean;
@@ -150,6 +151,7 @@ export interface UpsertWatermarkConfigRequest {
   customText?: string;
   template?: string;
   logoPath?: string;
+  useStudioLogo: boolean;
   includeStudioName: boolean;
   includeEventName: boolean;
   includeDownloadDate: boolean;

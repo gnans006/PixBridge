@@ -21,4 +21,5 @@ public sealed record WatermarkContext(
     DateOnly EventDate,
     DateTimeOffset DownloadDate,
     string PhotoName,
-    string? SessionId);
+    string? SessionId,
+    string? StudioLogoPath = null);

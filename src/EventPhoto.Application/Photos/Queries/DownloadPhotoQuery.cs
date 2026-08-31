@@ -81,6 +81,10 @@ public sealed class DownloadPhotoQueryHandler(
             var wmc = watermarkConfig!;
 
             // ── Watermark path: check cache first ─────────────────────────────
+            // AppSettings is fetched here (before hash) so the studio logo path
+            // can be included in the cache key — ensuring logo changes bust the cache.
+            var appSettings  = await applicationSettingsRepository.GetOrCreateDefaultAsync(cancellationToken);
+
             var configHash = watermarkCache.ComputeConfigHash(
                 wmc.Mode.ToString(),
                 wmc.Style.ToString(),
@@ -93,7 +97,10 @@ public sealed class DownloadPhotoQueryHandler(
                 wmc.IncludeDownloadDate,
                 wmc.TextColor,
                 wmc.FontName,
-                wmc.BackgroundOpacity);
+                wmc.BackgroundOpacity,
+                wmc.LogoPath,
+                wmc.UseStudioLogo,
+                appSettings.LogoPath);
 
             var cachedPath = watermarkCache.GetCachedPath(photo.Id, photo.EventId, configHash);
 
@@ -106,7 +113,6 @@ public sealed class DownloadPhotoQueryHandler(
             {
                 // ── Cache miss: process watermark, cache result ───────────────
                 var eventEntity  = await eventRepository.GetByIdAsync(photo.EventId, cancellationToken);
-                var appSettings  = await applicationSettingsRepository.GetOrCreateDefaultAsync(cancellationToken);
 
                 var bytes = await fileService.ReadAllBytesAsync(photo.OriginalPath, cancellationToken);
 
@@ -118,7 +124,8 @@ public sealed class DownloadPhotoQueryHandler(
                         EventDate: eventEntity?.EventDate ?? DateOnly.FromDateTime(DateTime.UtcNow),
                         DownloadDate: DateTimeOffset.UtcNow,
                         PhotoName: photo.FileName,
-                        SessionId: request.SessionId);
+                        SessionId: request.SessionId,
+                        StudioLogoPath: appSettings.LogoPath);
 
                     bytes = await watermarkService.ApplyWatermarkAsync(
                         bytes, wmc, context, cancellationToken);

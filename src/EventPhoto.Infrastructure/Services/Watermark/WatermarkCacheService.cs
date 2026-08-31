@@ -264,7 +264,10 @@ public sealed class WatermarkCacheService : IWatermarkCacheService
         bool includeDownloadDate,
         string textColor,
         string? fontName,
-        float backgroundOpacity)
+        float backgroundOpacity,
+        string? logoPath,
+        bool useStudioLogo,
+        string? studioLogoPath)
     {
         // Stable canonical string — order matters, separator prevents collision.
         var input = string.Join("|",
@@ -278,7 +281,10 @@ public sealed class WatermarkCacheService : IWatermarkCacheService
             includeDownloadDate ? "1" : "0",
             textColor.ToUpperInvariant(),
             fontName ?? string.Empty,
-            backgroundOpacity.ToString("F4"));
+            backgroundOpacity.ToString("F4"),
+            logoPath ?? string.Empty,
+            useStudioLogo.ToString(),
+            studioLogoPath ?? string.Empty);
 
         var hashBytes = SHA256.HashData(Encoding.UTF8.GetBytes(input));
 

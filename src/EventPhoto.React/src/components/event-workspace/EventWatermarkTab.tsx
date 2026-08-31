@@ -5,9 +5,11 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Loader2, RotateCcw, Save, Shield } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { watermarkApi } from '../../api/watermark';
+import { applicationSettingsApi } from '../../api/applicationSettings';
 import { apiError } from '../../utils/errorHandler';
 import type { EventWorkspaceResponse, UpsertWatermarkConfigRequest } from '../../types';
 import { WatermarkPreview } from './WatermarkPreview';
+import { LogoUploader } from '../UI/LogoUploader';
 
 const MODES = [
   { value: 'Disabled', label: 'Disabled' },
@@ -56,6 +58,7 @@ export function EventWatermarkTab({ workspace }: EventWatermarkTabProps) {
     customText: existing?.customText ?? '',
     template: existing?.template ?? '{StudioName} · {EventName}',
     logoPath: existing?.logoPath ?? '',
+    useStudioLogo: existing?.useStudioLogo ?? false,
     includeStudioName: existing?.includeStudioName ?? true,
     includeEventName: existing?.includeEventName ?? false,
     includeDownloadDate: existing?.includeDownloadDate ?? false,
@@ -176,6 +179,61 @@ export function EventWatermarkTab({ workspace }: EventWatermarkTabProps) {
                 />
               )}
             />
+
+            {/* Studio Logo / Custom Logo */}
+            {(currentMode === 'StudioBranding' || currentMode === 'EventBranding' || currentMode === 'StudioAndEvent') && (
+              <div className="space-y-3 rounded-xl border border-slate-700/50 p-4">
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Logo in Watermark</p>
+
+                {/* Use Studio Logo toggle */}
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-medium text-white">Use Studio Logo</p>
+                    <p className="text-xs text-slate-400">Automatically uses the logo from your Studio Profile.</p>
+                  </div>
+                  <Controller
+                    control={control}
+                    name="useStudioLogo"
+                    render={({ field }) => (
+                      <BoolToggle
+                        checked={!!field.value}
+                        onChange={(v) => { field.onChange(v); setDirty(true); }}
+                        color="amber"
+                      />
+                    )}
+                  />
+                </div>
+
+                {/* Studio logo preview when UseStudioLogo is on */}
+                {watched.useStudioLogo && (
+                  <div className="flex items-center gap-3 rounded-lg border border-slate-700 bg-slate-800/60 p-3">
+                    <img
+                      src={`${applicationSettingsApi.getLogoPreviewUrl()}?t=${Date.now()}`}
+                      alt="Studio logo"
+                      className="h-10 max-w-[100px] rounded object-contain"
+                      onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                    />
+                    <p className="text-xs text-slate-400">Studio logo from your profile will be used.</p>
+                  </div>
+                )}
+
+                {/* Custom per-event logo upload when UseStudioLogo is off */}
+                {!watched.useStudioLogo && (
+                  <Controller
+                    control={control}
+                    name="logoPath"
+                    render={({ field }) => (
+                      <LogoUploader
+                        currentPreviewUrl={field.value ? applicationSettingsApi.getLogoPreviewUrl() : null}
+                        onUploaded={(path) => { field.onChange(path); setDirty(true); }}
+                        label="Custom Event Logo (optional)"
+                        hint="Overrides the studio logo for this event only · PNG recommended · Max 2 MB"
+                      />
+                    )}
+                  />
+                )}
+              </div>
+            )}
 
             {/* Opacity */}
             <div className="space-y-2">

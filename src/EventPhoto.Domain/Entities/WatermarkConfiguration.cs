@@ -49,9 +49,17 @@ public sealed class WatermarkConfiguration : AggregateRoot
 
     /// <summary>
     /// Gets the absolute path to a logo image overlaid on the watermark when a branding
-    /// mode is selected. <see langword="null"/> means no logo.
+    /// mode is selected and <see cref="UseStudioLogo"/> is <see langword="false"/>.
+    /// <see langword="null"/> means no custom logo override.
     /// </summary>
     public string? LogoPath { get; private set; }
+
+    /// <summary>
+    /// When <see langword="true"/>, the watermark service uses the studio logo from
+    /// <c>ApplicationSettings.LogoPath</c> instead of <see cref="LogoPath"/>.
+    /// This keeps watermark branding automatically in sync with the studio profile.
+    /// </summary>
+    public bool UseStudioLogo { get; private set; }
 
     /// <summary>
     /// When <see langword="true"/> and a branding mode is active, the studio name from
@@ -131,6 +139,7 @@ public sealed class WatermarkConfiguration : AggregateRoot
             TextColor = "#FFFFFF",
             FontName = "Montserrat",
             BackgroundOpacity = 0.20f,
+            UseStudioLogo = false,
         };
     }
 
@@ -148,6 +157,7 @@ public sealed class WatermarkConfiguration : AggregateRoot
         string? customText,
         string? template,
         string? logoPath,
+        bool useStudioLogo,
         bool includeStudioName,
         bool includeEventName,
         bool includeDownloadDate,
@@ -185,6 +195,7 @@ public sealed class WatermarkConfiguration : AggregateRoot
         CustomText = customText?.Trim();
         Template = template?.Trim();
         LogoPath = logoPath?.Trim();
+        UseStudioLogo = useStudioLogo;
         IncludeStudioName = includeStudioName;
         IncludeEventName = includeEventName;
         IncludeDownloadDate = includeDownloadDate;

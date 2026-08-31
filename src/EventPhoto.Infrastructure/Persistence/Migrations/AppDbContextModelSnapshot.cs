@@ -1374,6 +1374,12 @@ namespace EventPhoto.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
+                    b.Property<bool>("UseStudioLogo")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("use_studio_logo");
+
                     b.HasKey("Id");
 
                     b.HasIndex("EventId")

@@ -89,7 +89,10 @@ public interface IWatermarkCacheService
         bool includeDownloadDate,
         string textColor,
         string? fontName,
-        float backgroundOpacity);
+        float backgroundOpacity,
+        string? logoPath,
+        bool useStudioLogo,
+        string? studioLogoPath);
 }
 
 /// <summary>Aggregate cache statistics.</summary>

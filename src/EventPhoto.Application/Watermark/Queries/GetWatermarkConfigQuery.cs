@@ -53,6 +53,7 @@ public sealed class GetWatermarkConfigQueryHandler(
             c.CustomText,
             c.Template,
             c.LogoPath,
+            c.UseStudioLogo,
             c.IncludeStudioName,
             c.IncludeEventName,
             c.IncludeDownloadDate,

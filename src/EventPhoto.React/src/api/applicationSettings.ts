@@ -97,6 +97,21 @@ export const applicationSettingsApi = {
     await apiClient.put('/settings/branding', data);
   },
 
+  async uploadLogo(file: File): Promise<{ logoPath: string; previewUrl: string }> {
+    const form = new FormData();
+    form.append('file', file);
+    const res = await apiClient.post<ApiResponse<{ logoPath: string; previewUrl: string }>>(
+      '/settings/logo',
+      form,
+      { headers: { 'Content-Type': 'multipart/form-data' } },
+    );
+    return res.data.data!;
+  },
+
+  getLogoPreviewUrl(): string {
+    return '/api/settings/logo/preview';
+  },
+
   async getNetworkInfo(port = 5000): Promise<NetworkInformation> {
     const res = await apiClient.get<ApiResponse<NetworkInformation>>(
       `/settings/network-info?port=${port}`,

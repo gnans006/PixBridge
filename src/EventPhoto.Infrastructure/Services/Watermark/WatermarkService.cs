@@ -63,12 +63,15 @@ public sealed class WatermarkService(ILogger<WatermarkService> logger) : IWaterm
                                                   or WatermarkMode.EventBranding
                                                   or WatermarkMode.StudioAndEvent;
 
+                    // Resolve logo path: studio logo takes precedence when UseStudioLogo is set
+                    var resolvedLogoPath = ResolveLogoPath(config, context);
+
                     Image<Rgba32>? logo = null;
                     if (isBranding
-                        && !string.IsNullOrWhiteSpace(config.LogoPath)
-                        && File.Exists(config.LogoPath))
+                        && !string.IsNullOrWhiteSpace(resolvedLogoPath)
+                        && File.Exists(resolvedLogoPath))
                     {
-                        logo = await Image.LoadAsync<Rgba32>(config.LogoPath!, cancellationToken);
+                        logo = await Image.LoadAsync<Rgba32>(resolvedLogoPath, cancellationToken);
                     }
 
                     try
@@ -88,14 +91,15 @@ public sealed class WatermarkService(ILogger<WatermarkService> logger) : IWaterm
                         ctx, text, mainFont, textColor,
                         config.Style, image.Width, image.Height, margin));
 
-                    // Logo overlay for non-ribbon styles (original behaviour).
+                    // Logo overlay for non-ribbon styles.
+                    var resolvedLogoPath = ResolveLogoPath(config, context);
                     if (config.Mode is WatermarkMode.StudioBranding
                                        or WatermarkMode.EventBranding
                                        or WatermarkMode.StudioAndEvent
-                        && !string.IsNullOrWhiteSpace(config.LogoPath)
-                        && File.Exists(config.LogoPath))
+                        && !string.IsNullOrWhiteSpace(resolvedLogoPath)
+                        && File.Exists(resolvedLogoPath))
                     {
-                        await OverlayLogoAsync(image, config, cancellationToken);
+                        await OverlayLogoAsync(image, resolvedLogoPath, cancellationToken);
                     }
                 }
             }
@@ -509,18 +513,30 @@ public sealed class WatermarkService(ILogger<WatermarkService> logger) : IWaterm
 
     // ── Logo overlay ─────────────────────────────────────────────────────────
 
+    /// <summary>
+    /// Resolves the effective logo path for this render.
+    /// When <c>UseStudioLogo</c> is true, the studio logo from <see cref="WatermarkContext.StudioLogoPath"/> is used.
+    /// Otherwise falls back to the per-event <see cref="WatermarkConfiguration.LogoPath"/>.
+    /// </summary>
+    private static string? ResolveLogoPath(WatermarkConfiguration config, WatermarkContext context)
+    {
+        if (config.UseStudioLogo)
+            return string.IsNullOrWhiteSpace(context.StudioLogoPath) ? null : context.StudioLogoPath;
+
+        return string.IsNullOrWhiteSpace(config.LogoPath) ? null : config.LogoPath;
+    }
+
     private static async Task OverlayLogoAsync(
         Image<Rgba32> image,
-        WatermarkConfiguration config,
+        string logoPath,
         CancellationToken cancellationToken)
     {
-        using var logo = await Image.LoadAsync<Rgba32>(config.LogoPath!, cancellationToken);
+        using var logo = await Image.LoadAsync<Rgba32>(logoPath, cancellationToken);
 
         var targetWidth = (int)(image.Width * LogoWidthPercent);
         var targetHeight = (int)(logo.Height * ((float)targetWidth / logo.Width));
 
         logo.Mutate(ctx => ctx.Resize(targetWidth, targetHeight));
-        logo.Mutate(ctx => ctx.Opacity(config.Opacity));
 
         var margin = (int)(Math.Min(image.Width, image.Height) * MarginPercent);
         var x = image.Width - targetWidth - margin;

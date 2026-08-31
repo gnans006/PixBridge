@@ -1,9 +1,11 @@
 using EventPhoto.Application.ApplicationSettings.Commands;
 using EventPhoto.Application.ApplicationSettings.Queries;
+using EventPhoto.Application.Common.Interfaces;
 using EventPhoto.Contracts.Common;
 using EventPhoto.Contracts.Requests.Settings;
 using EventPhoto.Contracts.Responses.Settings;
 using EventPhoto.Domain.Enums;
+using EventPhoto.Domain.Interfaces;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -18,7 +20,11 @@ namespace EventPhoto.Api.Controllers;
 [Route("api/settings")]
 [Authorize(Policy = "OwnerOnly")]
 [Produces("application/json")]
-public sealed class ApplicationSettingsController(IMediator mediator) : ControllerBase
+public sealed class ApplicationSettingsController(
+    IMediator mediator,
+    ILogoStorageService logoStorageService,
+    IApplicationSettingsRepository applicationSettingsRepository,
+    IUnitOfWork unitOfWork) : ControllerBase
 {
     // ── GET /api/settings/application ────────────────────────────────────────
 
@@ -139,6 +145,87 @@ public sealed class ApplicationSettingsController(IMediator mediator) : Controll
             ? Ok(ApiResponse.Ok())
             : BadRequest(ApiResponse.Fail(result.Error!));
     }
+    // ── POST /api/settings/logo ───────────────────────────────────────────────
+
+    /// <summary>
+    /// Uploads the studio logo. Accepts PNG, JPEG, or WEBP up to 2 MB.
+    /// Magic bytes are validated server-side — Content-Type header alone is not trusted.
+    /// The logo is saved atomically and the studio profile <c>LogoPath</c> is updated.
+    /// </summary>
+    [HttpPost("logo")]
+    [RequestSizeLimit(2 * 1024 * 1024)]
+    [Consumes("multipart/form-data")]
+    [ProducesResponseType(typeof(ApiResponse<LogoUploadResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> UploadLogo(
+        IFormFile file,
+        CancellationToken cancellationToken)
+    {
+        if (file is null || file.Length == 0)
+            return BadRequest(ApiResponse.Fail("No file provided."));
+
+        if (file.Length > 2 * 1024 * 1024)
+            return BadRequest(ApiResponse.Fail("Logo file must not exceed 2 MB."));
+
+        byte[] bytes;
+        using (var ms = new MemoryStream())
+        {
+            await file.CopyToAsync(ms, cancellationToken);
+            bytes = ms.ToArray();
+        }
+
+        string savedPath;
+        try
+        {
+            savedPath = await logoStorageService.SaveLogoAsync(bytes, file.ContentType, cancellationToken);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(ApiResponse.Fail(ex.Message));
+        }
+
+        // Update ApplicationSettings.LogoPath so watermark pipeline can read it
+        var settings = await applicationSettingsRepository.GetOrCreateDefaultAsync(cancellationToken);
+        settings.UpdateStudioProfile(
+            settings.Phone, settings.Email, settings.Website, settings.Address,
+            settings.Instagram, settings.Facebook, settings.WhatsApp,
+            savedPath, settings.GstNumber);
+        await applicationSettingsRepository.UpdateAsync(settings, cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Ok(ApiResponse<LogoUploadResponse>.Ok(new LogoUploadResponse(
+            savedPath,
+            Url.Action(nameof(GetLogoPreview), "ApplicationSettings")!)));
+    }
+
+    // ── GET /api/settings/logo/preview ───────────────────────────────────────
+
+    /// <summary>
+    /// Streams the current studio logo as an image so the browser can display it.
+    /// Returns 404 when no logo has been uploaded.
+    /// </summary>
+    [HttpGet("logo/preview")]
+    [ProducesResponseType(typeof(FileResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    public IActionResult GetLogoPreview()
+    {
+        var path = logoStorageService.GetCurrentLogoPath();
+        if (path is null || !System.IO.File.Exists(path))
+            return NotFound(ApiResponse.Fail("No studio logo has been uploaded yet."));
+
+        var ext = Path.GetExtension(path).ToLowerInvariant();
+        var mime = ext switch
+        {
+            ".png"  => "image/png",
+            ".webp" => "image/webp",
+            _       => "image/jpeg",
+        };
+
+        var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 65536, useAsync: true);
+        Response.Headers["Cache-Control"] = "public, max-age=3600";
+        return File(stream, mime);
+    }
+
     // ── GET /api/settings/network-info ───────────────────────────────────────
 
     /// <summary>Returns real-time LAN network information for the current server.</summary>

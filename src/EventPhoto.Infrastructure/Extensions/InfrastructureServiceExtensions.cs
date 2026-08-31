@@ -89,6 +89,9 @@ public static class InfrastructureServiceExtensions
         // Watermark service
         services.AddScoped<IWatermarkService, WatermarkService>();
 
+        // Logo storage — singleton: reads config once, manages a single branding folder
+        services.AddSingleton<ILogoStorageService, LogoStorageService>();
+
         // Watermark cache — singleton: holds only filesystem paths + per-event semaphores
         services.Configure<WatermarkCacheOptions>(configuration.GetSection(WatermarkCacheOptions.Section));
         services.AddSingleton<IWatermarkCacheService, WatermarkCacheService>();

@@ -12,6 +12,7 @@ public sealed record UpsertWatermarkConfigRequest(
     string? CustomText,
     string? Template,
     string? LogoPath,
+    bool UseStudioLogo,
     bool IncludeStudioName,
     bool IncludeEventName,
     bool IncludeDownloadDate,

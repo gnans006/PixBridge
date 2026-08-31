@@ -4,6 +4,7 @@ import { Building2, Globe, Phone, Mail, MapPin, AtSign, Share2, MessageCircle, S
 import toast from 'react-hot-toast';
 import { applicationSettingsApi, type UpdateStudioProfileRequest } from '../../api/applicationSettings';
 import { useUpdateApplicationSettings } from '../../hooks/useApplicationSettings';
+import { LogoUploader } from '../../components/UI/LogoUploader';
 
 function Field({
   label, icon: Icon, value, onChange, type = 'text', placeholder,
@@ -171,6 +172,16 @@ export default function StudioProfilePage() {
         <Field label="Instagram" icon={AtSign} value={form.instagram ?? ''} onChange={f('instagram')} placeholder="https://instagram.com/yourstudio" />
         <Field label="Facebook" icon={Share2} value={form.facebook ?? ''} onChange={f('facebook')} placeholder="https://facebook.com/yourstudio" />
         <Field label="WhatsApp" icon={MessageCircle} value={form.whatsApp ?? ''} onChange={f('whatsApp')} type="tel" placeholder="+91 98765 43210" />
+      </div>
+
+      {/* Studio Logo */}
+      <div className="rounded-xl border border-gray-800 bg-gray-900 p-6 space-y-4">
+        <h2 className="text-sm font-semibold text-gray-300 uppercase tracking-wider">Studio Logo</h2>
+        <LogoUploader
+          currentPreviewUrl={settings?.logoPath ? applicationSettingsApi.getLogoPreviewUrl() : null}
+          onUploaded={() => qc.invalidateQueries({ queryKey: ['application-settings'] })}
+          hint="PNG with transparency recommended · Max 2 MB · Used in watermarks when &quot;Use Studio Logo&quot; is enabled"
+        />
       </div>
 
       {/* Business / Legal */}
