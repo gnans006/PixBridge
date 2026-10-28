@@ -343,7 +343,8 @@ public sealed class ApplicationSettingsController(
     /// <summary>
     /// Validates a file-system path for use as the photo storage root.
     /// Checks existence, writability, free space, and safety (not a system folder).
-    /// Creates the directory if it does not exist and can be created.
+    /// This is a read-only check — it does not create the directory; the directory
+    /// is created only when the path is actually saved via <see cref="SaveStoragePaths"/>.
     /// </summary>
     [HttpPost("validate-storage-path")]
     [ProducesResponseType(typeof(ApiResponse<StoragePathValidationResponse>), StatusCodes.Status200OK)]
@@ -372,29 +373,35 @@ public sealed class ApplicationSettingsController(
         }
 
         bool exists    = Directory.Exists(path);
-        bool wasCreated = false;
+        const bool wasCreated = false; // validation is read-only; directories are created only on save
 
+        // Determine the nearest existing ancestor to probe for write access when the
+        // target path itself does not exist yet (we never create it here).
+        var probeDir = path;
         if (!exists)
         {
-            try
+            var ancestor = Directory.GetParent(path);
+            while (ancestor is not null && !ancestor.Exists)
             {
-                Directory.CreateDirectory(path);
-                exists     = true;
-                wasCreated = true;
+                ancestor = ancestor.Parent;
             }
-            catch (Exception ex)
+
+            if (ancestor is null)
             {
                 return Ok(ApiResponse<StoragePathValidationResponse>.Ok(
                     new StoragePathValidationResponse(false, false, false, false, 0, null,
-                        $"Could not create directory: {ex.Message}")));
+                        "Could not resolve this path.")));
             }
+
+            probeDir = ancestor.FullName;
         }
 
-        // Test write access
+        // Test write access (on the target folder if it exists, otherwise its nearest
+        // existing ancestor, to approximate whether creating it later would succeed).
         bool isWritable = false;
         try
         {
-            var probe = Path.Combine(path, $".pixbridge_write_test_{Guid.NewGuid():N}");
+            var probe = Path.Combine(probeDir, $".pixbridge_write_test_{Guid.NewGuid():N}");
             System.IO.File.WriteAllText(probe, "ok");
             System.IO.File.Delete(probe);
             isWritable = true;
@@ -449,6 +456,19 @@ public sealed class ApplicationSettingsController(
         catch (Domain.Exceptions.DomainException ex)
         {
             return BadRequest(ApiResponse.Fail(ex.Message));
+        }
+
+        // Directories are created here — at the point the paths are actually persisted —
+        // rather than as a side effect of validation.
+        try
+        {
+            Directory.CreateDirectory(request.PhotoStoragePath);
+            if (!string.IsNullOrWhiteSpace(request.CacheStoragePath))
+                Directory.CreateDirectory(request.CacheStoragePath);
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(ApiResponse.Fail($"Could not create storage directory: {ex.Message}"));
         }
 
         await applicationSettingsRepository.UpdateAsync(settings, cancellationToken);

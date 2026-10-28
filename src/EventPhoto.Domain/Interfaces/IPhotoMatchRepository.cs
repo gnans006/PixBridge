@@ -29,6 +29,23 @@ public interface IPhotoMatchRepository
         Guid photoId,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Single round-trip check combining session-token validation, expiry, and match lookup.
+    /// Used by the photo-serving endpoints to authorise restricted downloads without
+    /// issuing a separate session lookup query before the match check.
+    /// </summary>
+    /// <param name="sessionToken">The guest's opaque session token.</param>
+    /// <param name="photoId">The photo being requested.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>
+    /// <see langword="true"/> when a non-expired session with the given token has a match for the photo;
+    /// otherwise <see langword="false"/>.
+    /// </returns>
+    Task<bool> IsPhotoAccessibleByTokenAsync(
+        string sessionToken,
+        Guid photoId,
+        CancellationToken cancellationToken = default);
+
     /// <summary>Bulk-inserts all matches for a completed search session.</summary>
     Task AddRangeAsync(IEnumerable<PhotoMatch> matches, CancellationToken cancellationToken = default);
 

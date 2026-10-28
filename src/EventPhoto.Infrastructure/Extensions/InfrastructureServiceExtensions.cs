@@ -4,6 +4,7 @@ using EventPhoto.Infrastructure.Persistence;
 using EventPhoto.Infrastructure.Persistence.Repositories;
 using EventPhoto.Infrastructure.Services;
 using EventPhoto.Infrastructure.Services.Auth;
+using EventPhoto.Infrastructure.Services.Caching;
 using EventPhoto.Infrastructure.Services.FaceRecognition;
 using EventPhoto.Infrastructure.Services.FileSystem;
 using EventPhoto.Infrastructure.Services.Licensing;
@@ -95,6 +96,11 @@ public static class InfrastructureServiceExtensions
         // Watermark cache — singleton: holds only filesystem paths + per-event semaphores
         services.Configure<WatermarkCacheOptions>(configuration.GetSection(WatermarkCacheOptions.Section));
         services.AddSingleton<IWatermarkCacheService, WatermarkCacheService>();
+
+        // Event download-restriction flag cache — avoids loading the full event row
+        // on every photo thumbnail/view/download request (see PhotosController).
+        services.AddMemoryCache();
+        services.AddSingleton<IEventRestrictionCacheService, EventRestrictionCacheService>();
 
         // AI Discovery Engine services
         services.AddScoped<IFaceQualityService, FaceQualityService>();

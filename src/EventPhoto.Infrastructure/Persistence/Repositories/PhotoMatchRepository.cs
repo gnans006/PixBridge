@@ -44,6 +44,18 @@ public sealed class PhotoMatchRepository(AppDbContext context) : IPhotoMatchRepo
             cancellationToken);
 
     /// <inheritdoc />
+    public Task<bool> IsPhotoAccessibleByTokenAsync(
+        string sessionToken,
+        Guid photoId,
+        CancellationToken cancellationToken = default)
+        => context.PhotoMatches.AnyAsync(
+            m => m.PhotoId == photoId &&
+                 m.Session!.SessionToken == sessionToken &&
+                 m.Session!.Status != Domain.Enums.FaceSessionStatus.Expired &&
+                 m.Session!.ExpiresAt > DateTimeOffset.UtcNow,
+            cancellationToken);
+
+    /// <inheritdoc />
     public async Task AddRangeAsync(IEnumerable<PhotoMatch> matches, CancellationToken cancellationToken = default)
         => await context.PhotoMatches.AddRangeAsync(matches, cancellationToken);
 

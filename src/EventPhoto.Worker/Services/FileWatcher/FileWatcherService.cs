@@ -20,6 +20,7 @@ public sealed class FileWatcherService : BackgroundService
     private readonly ILogger<FileWatcherService> _logger;
     private readonly List<FileSystemWatcher> _watchers = [];
     private readonly ConcurrentDictionary<string, byte> _processingFiles = new(StringComparer.OrdinalIgnoreCase);
+    private CancellationToken _stoppingToken;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="FileWatcherService"/> class.
@@ -36,6 +37,7 @@ public sealed class FileWatcherService : BackgroundService
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         _logger.LogInformation("File watcher service starting.");
+        _stoppingToken = stoppingToken;
 
         await RefreshWatchersAsync(stoppingToken);
 
@@ -112,11 +114,16 @@ public sealed class FileWatcherService : BackgroundService
         }
 
         _logger.LogInformation("Queued new file {FilePath} for event {EventId}.", filePath, eventId);
+        var token = _stoppingToken;
         _ = Task.Run(async () =>
         {
             try
             {
-                await ProcessNewFileAsync(filePath, eventId);
+                await ProcessNewFileAsync(filePath, eventId, token);
+            }
+            catch (OperationCanceledException)
+            {
+                _logger.LogInformation("Processing of {FilePath} was cancelled due to service shutdown.", filePath);
             }
             finally
             {
@@ -125,16 +132,23 @@ public sealed class FileWatcherService : BackgroundService
         });
     }
 
-    private async Task ProcessNewFileAsync(string filePath, Guid eventId)
+    private async Task ProcessNewFileAsync(string filePath, Guid eventId, CancellationToken cancellationToken)
     {
-        await _ingestThrottle.WaitAsync();
+        await _ingestThrottle.WaitAsync(cancellationToken);
         try
         {
-        await Task.Delay(500);
+        if (cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogInformation("Skipping {FilePath}: service is shutting down.", filePath);
+            return;
+        }
+
+        await Task.Delay(500, cancellationToken);
 
         var fileReady = false;
         for (var attempt = 0; attempt < 5; attempt++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             try
             {
                 await using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.None);
@@ -143,7 +157,7 @@ public sealed class FileWatcherService : BackgroundService
             }
             catch (IOException)
             {
-                await Task.Delay(TimeSpan.FromSeconds(attempt + 1));
+                await Task.Delay(TimeSpan.FromSeconds(attempt + 1), cancellationToken);
             }
         }
 
@@ -168,7 +182,7 @@ public sealed class FileWatcherService : BackgroundService
                     fileInfo.Length,
                     mimeType,
                     null),
-                CancellationToken.None);
+                cancellationToken);
 
             if (result.IsFailure)
             {
@@ -177,6 +191,10 @@ public sealed class FileWatcherService : BackgroundService
             }
 
             _logger.LogInformation("Registered photo {FileName} for event {EventId}.", fileInfo.Name, eventId);
+        }
+        catch (OperationCanceledException)
+        {
+            _logger.LogInformation("Registration of {FilePath} was cancelled due to service shutdown.", filePath);
         }
         catch (Exception ex)
         {

@@ -31,18 +31,21 @@ public sealed class UpdateEventCommandHandler : IRequestHandler<UpdateEventComma
     private readonly IUnitOfWork _unitOfWork;
     private readonly IMapper _mapper;
     private readonly IWatermarkCacheService _watermarkCache;
+    private readonly IEventRestrictionCacheService _restrictionCache;
 
     /// <summary>Initializes a new instance of <see cref="UpdateEventCommandHandler"/>.</summary>
     public UpdateEventCommandHandler(
         IEventRepository eventRepository,
         IUnitOfWork unitOfWork,
         IMapper mapper,
-        IWatermarkCacheService watermarkCache)
+        IWatermarkCacheService watermarkCache,
+        IEventRestrictionCacheService restrictionCache)
     {
         _eventRepository = eventRepository;
         _unitOfWork = unitOfWork;
         _mapper = mapper;
         _watermarkCache = watermarkCache;
+        _restrictionCache = restrictionCache;
     }
 
     /// <inheritdoc />
@@ -71,6 +74,10 @@ public sealed class UpdateEventCommandHandler : IRequestHandler<UpdateEventComma
 
         await _eventRepository.UpdateAsync(eventEntity, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        // Restriction flag may have changed via this endpoint too — keep the photo-serving
+        // cache in sync.
+        _restrictionCache.Invalidate(request.EventId);
 
         // ── Invalidate watermark cache when event name changes ───────────────
         // EventName is baked into cached watermark files for EventBranding and

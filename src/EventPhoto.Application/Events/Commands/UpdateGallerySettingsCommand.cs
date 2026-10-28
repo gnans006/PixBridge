@@ -1,4 +1,5 @@
 using AutoMapper;
+using EventPhoto.Application.Common.Interfaces;
 using EventPhoto.Contracts.Responses.Events;
 using EventPhoto.Domain.Common;
 using EventPhoto.Domain.Interfaces;
@@ -34,7 +35,8 @@ public sealed class UpdateGallerySettingsCommandValidator : AbstractValidator<Up
 public sealed class UpdateGallerySettingsCommandHandler(
     IEventRepository eventRepository,
     IUnitOfWork unitOfWork,
-    IMapper mapper)
+    IMapper mapper,
+    IEventRestrictionCacheService restrictionCache)
     : IRequestHandler<UpdateGallerySettingsCommand, Result<EventResponse>>
 {
     /// <inheritdoc />
@@ -68,6 +70,10 @@ public sealed class UpdateGallerySettingsCommandHandler(
 
         await eventRepository.UpdateAsync(eventEntity, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        // Restriction flag may have changed — invalidate so photo-serving endpoints
+        // don't rely on a stale cached value.
+        restrictionCache.Invalidate(request.EventId);
 
         return Result.Success(mapper.Map<EventResponse>(eventEntity));
     }

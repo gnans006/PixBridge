@@ -46,6 +46,10 @@ public sealed class RegenerateAllQrCodesCommandHandler(
                 await qrCodeService.GenerateAsync(galleryUrl, ev.QrCodePath!, ev.Name, cancellationToken);
                 ev.SetQrCode(ev.QrCodePath!, galleryUrl);
                 await eventRepository.UpdateAsync(ev, cancellationToken);
+                // Saved per-event so a later failure never discards already-completed
+                // regenerations (the QR file is written to disk above, so its DB record
+                // must be persisted immediately rather than batched with the rest).
+                await unitOfWork.SaveChangesAsync(cancellationToken);
                 count++;
                 logger.LogInformation("QR regenerated: {Event} → {Url}", ev.Name, galleryUrl);
             }
@@ -55,7 +59,6 @@ public sealed class RegenerateAllQrCodesCommandHandler(
             }
         }
 
-        await unitOfWork.SaveChangesAsync(cancellationToken);
         return Result.Success(count);
     }
 }

@@ -24,9 +24,9 @@ public sealed class PhotosController : ControllerBase
     private readonly IPhotoRepository _photoRepository;
     private readonly IEventRepository _eventRepository;
     private readonly IPhotoMatchRepository _photoMatchRepository;
-    private readonly IGuestFaceSessionRepository _sessionRepository;
     private readonly IPhotoNotificationService _photoNotificationService;
     private readonly IApplicationSettingsRepository _appSettingsRepository;
+    private readonly IEventRestrictionCacheService _restrictionCache;
 
     /// <summary>Initializes a new instance of the <see cref="PhotosController"/> class.</summary>
     public PhotosController(
@@ -34,17 +34,17 @@ public sealed class PhotosController : ControllerBase
         IPhotoRepository photoRepository,
         IEventRepository eventRepository,
         IPhotoMatchRepository photoMatchRepository,
-        IGuestFaceSessionRepository sessionRepository,
         IPhotoNotificationService photoNotificationService,
-        IApplicationSettingsRepository appSettingsRepository)
+        IApplicationSettingsRepository appSettingsRepository,
+        IEventRestrictionCacheService restrictionCache)
     {
         _mediator = mediator;
         _photoRepository = photoRepository;
         _eventRepository = eventRepository;
         _photoMatchRepository = photoMatchRepository;
-        _sessionRepository = sessionRepository;
         _photoNotificationService = photoNotificationService;
         _appSettingsRepository = appSettingsRepository;
+        _restrictionCache = restrictionCache;
     }
 
     /// <summary>Returns a paged list of photos for an event.</summary>
@@ -179,6 +179,12 @@ public sealed class PhotosController : ControllerBase
     /// Returns a 403 <see cref="IActionResult"/> when access is denied; returns <c>null</c> when access is allowed.
     /// Unrestricted events always return <c>null</c> immediately.
     /// </summary>
+    /// <remarks>
+    /// Performance: the event's restriction flag is cached for 5 minutes per event via
+    /// <see cref="IEventRestrictionCacheService"/> (invalidated on gallery-settings updates)
+    /// to avoid loading the full event row on every photo request. When the event is
+    /// restricted, session validation and match authorisation are combined into a single query.
+    /// </remarks>
     private async Task<IActionResult?> EnforceDownloadRestrictionAsync(
         Guid photoId,
         Guid eventId,
@@ -186,23 +192,28 @@ public sealed class PhotosController : ControllerBase
         string context,
         CancellationToken cancellationToken)
     {
-        var eventEntity = await _eventRepository.GetByIdAsync(eventId, cancellationToken);
-        if (eventEntity is null || !eventEntity.RestrictDownloadsToMatchedPhotos)
+        var isRestricted = _restrictionCache.Get(eventId);
+        if (isRestricted is null)
+        {
+            var eventEntity = await _eventRepository.GetByIdAsync(eventId, cancellationToken);
+            if (eventEntity is null)
+                return null;
+
+            isRestricted = eventEntity.RestrictDownloadsToMatchedPhotos;
+            _restrictionCache.Set(eventId, isRestricted.Value);
+        }
+
+        if (!isRestricted.Value)
             return null;
 
         if (string.IsNullOrWhiteSpace(sessionToken))
             return StatusCode(StatusCodes.Status403Forbidden,
                 ApiResponse.Fail($"A session token is required to {context} photos for this event."));
 
-        var session = await _sessionRepository.GetByTokenAsync(sessionToken, cancellationToken);
-        if (session is null || session.IsExpired)
+        var isAccessible = await _photoMatchRepository.IsPhotoAccessibleByTokenAsync(sessionToken, photoId, cancellationToken);
+        if (!isAccessible)
             return StatusCode(StatusCodes.Status403Forbidden,
-                ApiResponse.Fail("Session not found or has expired."));
-
-        var isMatched = await _photoMatchRepository.IsPhotoMatchedInSessionAsync(session.Id, photoId, cancellationToken);
-        if (!isMatched)
-            return StatusCode(StatusCodes.Status403Forbidden,
-                ApiResponse.Fail("You can only access photos you appear in."));
+                ApiResponse.Fail("Session not found, expired, or you don't have access to this photo."));
 
         return null;
     }
