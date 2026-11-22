@@ -27,6 +27,9 @@ public sealed class JwtTokenService : IJwtTokenService
     }
 
     /// <inheritdoc />
+    public int ExpiryHours => _expiryHours;
+
+    /// <inheritdoc />
     public string GenerateToken(User user)
     {
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_secret));
@@ -44,6 +47,7 @@ public sealed class JwtTokenService : IJwtTokenService
             new Claim(ClaimTypes.Role, roleClaimValue),
             new Claim("displayName", user.DisplayName),
             new Claim("studioUserId", user.Id.ToString()),
+            new Claim("tv", user.TokenVersion.ToString()),
             new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
         };
         var token = new JwtSecurityToken(

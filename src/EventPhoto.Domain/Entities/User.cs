@@ -59,6 +59,13 @@ public sealed class User : Entity
     public string? Phone { get; private set; }
 
     /// <summary>
+    /// Gets the token version. Embedded in every issued JWT as the <c>tv</c> claim;
+    /// incrementing it invalidates all previously issued tokens for this user
+    /// (password change, deactivation, role change, logout, etc.).
+    /// </summary>
+    public int TokenVersion { get; private set; } = 1;
+
+    /// <summary>
     /// Creates a new user account.
     /// </summary>
     /// <param name="username">The username.</param>
@@ -168,6 +175,17 @@ public sealed class User : Entity
     public void UpdateRole(UserRole newRole)
     {
         Role = newRole;
+        Touch();
+    }
+
+    /// <summary>
+    /// Increments the token version, immediately invalidating every JWT issued to this
+    /// user before this call (they carry the previous version in their <c>tv</c> claim).
+    /// Call on password change/reset, deactivation, reactivation, role change, and logout.
+    /// </summary>
+    public void BumpTokenVersion()
+    {
+        TokenVersion++;
         Touch();
     }
 }

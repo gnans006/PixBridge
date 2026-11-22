@@ -10,4 +10,11 @@ public interface IJwtTokenService
 
     /// <summary>Validates a token and returns the user ID if valid.</summary>
     Guid? ValidateToken(string token);
+
+    /// <summary>
+    /// Gets the configured token lifetime in hours (<c>Jwt:ExpiryHours</c>).
+    /// Single source of truth for computing a token's actual <c>expiresAt</c> —
+    /// callers must not hardcode or duplicate this value.
+    /// </summary>
+    int ExpiryHours { get; }
 }

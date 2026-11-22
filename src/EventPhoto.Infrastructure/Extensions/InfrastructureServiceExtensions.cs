@@ -101,6 +101,7 @@ public static class InfrastructureServiceExtensions
         // on every photo thumbnail/view/download request (see PhotosController).
         services.AddMemoryCache();
         services.AddSingleton<IEventRestrictionCacheService, EventRestrictionCacheService>();
+        services.AddSingleton<IUserTokenVersionCacheService, UserTokenVersionCacheService>();
 
         // AI Discovery Engine services
         services.AddScoped<IFaceQualityService, FaceQualityService>();

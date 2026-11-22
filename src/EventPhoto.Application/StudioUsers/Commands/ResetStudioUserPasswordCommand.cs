@@ -1,5 +1,6 @@
 using EventPhoto.Application.Common.Interfaces;
 using EventPhoto.Domain.Common;
+using EventPhoto.Domain.Entities;
 using EventPhoto.Domain.Interfaces;
 using FluentValidation;
 using MediatR;
@@ -25,6 +26,8 @@ public sealed class ResetStudioUserPasswordCommandValidator : AbstractValidator<
 public sealed class ResetStudioUserPasswordCommandHandler(
     IUserRepository userRepository,
     IPasswordHasher passwordHasher,
+    IUserTokenVersionCacheService tokenVersionCache,
+    IAuditService auditService,
     IUnitOfWork unitOfWork)
     : IRequestHandler<ResetStudioUserPasswordCommand, Result>
 {
@@ -35,8 +38,24 @@ public sealed class ResetStudioUserPasswordCommandHandler(
             return Result.Failure("User not found.");
 
         user.ChangePassword(passwordHasher.Hash(request.NewPassword));
+
+        // Invalidate every previously issued JWT for this user — an admin-forced reset
+        // must immediately end any session using the old password/token.
+        var previousVersion = user.TokenVersion;
+        user.BumpTokenVersion();
         await userRepository.UpdateAsync(user, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        tokenVersionCache.Invalidate(user.Id);
+
+        await auditService.LogAsync(
+            action: AuditAction.PasswordReset,
+            entityType: "User",
+            description: $"Password reset by administrator. TokenVersion: {previousVersion}→{user.TokenVersion}.",
+            userId: user.Id,
+            actorName: user.DisplayName,
+            entityId: user.Id.ToString(),
+            cancellationToken: cancellationToken);
+
         return Result.Success();
     }
 }

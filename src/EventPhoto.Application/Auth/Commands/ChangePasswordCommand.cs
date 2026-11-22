@@ -1,5 +1,6 @@
 using EventPhoto.Application.Common.Interfaces;
 using EventPhoto.Domain.Common;
+using EventPhoto.Domain.Entities;
 using EventPhoto.Domain.Interfaces;
 using MediatR;
 
@@ -13,6 +14,8 @@ public sealed class ChangePasswordCommandHandler(
     IUserRepository userRepository,
     IPasswordHasher passwordHasher,
     IApplicationSettingsRepository applicationSettingsRepository,
+    IUserTokenVersionCacheService tokenVersionCache,
+    IAuditService auditService,
     IUnitOfWork unitOfWork)
     : IRequestHandler<ChangePasswordCommand, Result>
 {
@@ -30,6 +33,11 @@ public sealed class ChangePasswordCommandHandler(
             return Result.Failure("Current password is incorrect.");
 
         user.ChangePassword(passwordHasher.Hash(request.NewPassword));
+
+        // Invalidate every previously issued JWT — a password change must force
+        // re-authentication everywhere, including the session that just performed it.
+        var previousVersion = user.TokenVersion;
+        user.BumpTokenVersion();
         await userRepository.UpdateAsync(user, cancellationToken);
 
         // Mark password as changed in setup tracking — safe to call even after setup is complete.
@@ -45,6 +53,18 @@ public sealed class ChangePasswordCommandHandler(
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        tokenVersionCache.Invalidate(user.Id);
+
+        await auditService.LogAsync(
+            action: AuditAction.PasswordChanged,
+            entityType: "User",
+            description: $"Password changed by self. TokenVersion: {previousVersion}→{user.TokenVersion}.",
+            userId: user.Id,
+            actorName: user.DisplayName,
+            entityId: user.Id.ToString(),
+            cancellationToken: cancellationToken);
+
         return Result.Success();
     }
 }
+

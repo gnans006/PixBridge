@@ -68,6 +68,7 @@ public static class AuditAction
     public const string Activated       = "Activated";
     public const string Deactivated     = "Deactivated";
     public const string RoleChanged     = "RoleChanged";
+    public const string PasswordChanged = "PasswordChanged";
     public const string PasswordReset   = "PasswordReset";
     public const string QrGenerated     = "QrGenerated";
     public const string SettingsUpdated = "SettingsUpdated";

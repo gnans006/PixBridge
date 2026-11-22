@@ -114,6 +114,32 @@ public sealed class AuthController : ControllerBase
     }
 
     /// <summary>
+    /// Logs the current user out everywhere by invalidating their token version.
+    /// Because this design has no per-device session state, this always logs the user
+    /// out of every device/browser, not just the one that called this endpoint.
+    /// </summary>
+    [HttpPost("logout")]
+    [Authorize]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> Logout(CancellationToken cancellationToken)
+    {
+        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!Guid.TryParse(userIdClaim, out var userId))
+        {
+            return Unauthorized(ApiResponse.Fail("Authenticated user identifier is missing."));
+        }
+
+        var result = await _mediator.Send(new LogoutCommand(userId), cancellationToken);
+        if (result.IsFailure)
+        {
+            return Unauthorized(ApiResponse.Fail(result.Error));
+        }
+
+        return Ok(ApiResponse.Ok());
+    }
+
+    /// <summary>
     /// Issues a fresh JWT for the currently authenticated user without re-entering credentials.
     /// The incoming token must still be valid — expired tokens cannot be refreshed.
     /// Call this endpoint when the token is within the refresh threshold window (e.g. 10 min before expiry).
@@ -136,7 +162,7 @@ public sealed class AuthController : ControllerBase
             return Unauthorized(ApiResponse.Fail("User account not found or inactive."));
 
         var newToken = jwtTokenService.GenerateToken(user);
-        var expiresAt = DateTimeOffset.UtcNow.AddHours(1); // matches Jwt:ExpiryHours
+        var expiresAt = DateTimeOffset.UtcNow.AddHours(jwtTokenService.ExpiryHours);
 
         _securityLogger.LogLoginSuccess(user.Username,
             HttpContext.Connection.RemoteIpAddress?.ToString(),

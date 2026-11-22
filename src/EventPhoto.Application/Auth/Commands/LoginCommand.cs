@@ -48,7 +48,7 @@ public sealed class LoginCommandHandler(
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         var token = tokenService.GenerateToken(user);
-        var expiresAt = DateTimeOffset.UtcNow.AddHours(8);
+        var expiresAt = DateTimeOffset.UtcNow.AddHours(tokenService.ExpiryHours);
 
         return Result.Success(new LoginResponse(
             token,

@@ -1,6 +1,7 @@
 using EventPhoto.Application.Common.Interfaces;
 using EventPhoto.Contracts.Responses.Users;
 using EventPhoto.Domain.Common;
+using EventPhoto.Domain.Entities;
 using EventPhoto.Domain.Enums;
 using EventPhoto.Domain.Interfaces;
 using FluentValidation;
@@ -31,6 +32,8 @@ public sealed class UpdateStudioUserCommandValidator : AbstractValidator<UpdateS
 
 public sealed class UpdateStudioUserCommandHandler(
     IUserRepository userRepository,
+    IUserTokenVersionCacheService tokenVersionCache,
+    IAuditService auditService,
     IUnitOfWork unitOfWork)
     : IRequestHandler<UpdateStudioUserCommand, Result<StudioUserResponse>>
 {
@@ -56,10 +59,35 @@ public sealed class UpdateStudioUserCommandHandler(
                 return Result.Failure<StudioUserResponse>("Cannot change role: at least one StudioOwner must remain.");
         }
 
+        var previousRole = user.Role;
         user.Update(request.FullName, request.Email, request.Phone);
         user.UpdateRole(role);
+
+        // A role change alters authorization-policy outcomes for existing tokens; bump only
+        // when the role actually changed so unrelated profile edits don't force a re-login.
+        var roleChanged = previousRole != role;
+        var previousVersion = user.TokenVersion;
+        if (roleChanged)
+        {
+            user.BumpTokenVersion();
+        }
+
         await userRepository.UpdateAsync(user, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        if (roleChanged)
+        {
+            tokenVersionCache.Invalidate(user.Id);
+
+            await auditService.LogAsync(
+                action: AuditAction.RoleChanged,
+                entityType: "User",
+                description: $"Role changed from {previousRole} to {role}. TokenVersion: {previousVersion}→{user.TokenVersion}.",
+                userId: user.Id,
+                actorName: user.DisplayName,
+                entityId: user.Id.ToString(),
+                cancellationToken: cancellationToken);
+        }
 
         return Result.Success(new StudioUserResponse(
             user.Id, user.DisplayName, user.Username, user.Email, user.Phone,

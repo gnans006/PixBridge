@@ -56,6 +56,11 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
             .HasColumnName("phone")
             .HasMaxLength(30);
 
+        builder.Property(u => u.TokenVersion)
+            .HasColumnName("token_version")
+            .IsRequired()
+            .HasDefaultValue(1);
+
         builder.Ignore(u => u.DisplayName);
 
         builder.Property(u => u.CreatedAt)
