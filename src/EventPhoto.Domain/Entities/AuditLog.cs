@@ -73,6 +73,18 @@ public static class AuditAction
     public const string QrGenerated     = "QrGenerated";
     public const string SettingsUpdated = "SettingsUpdated";
 
+    // ── Password Recovery ──────────────────────────────────────────────────
+    public const string PasswordResetRequested          = "PasswordResetRequested";
+    public const string PasswordResetEmailSent          = "PasswordResetEmailSent";
+    public const string PasswordResetEmailFailed        = "PasswordResetEmailFailed";
+    public const string PasswordResetCompleted          = "PasswordResetCompleted";
+    public const string PasswordResetFailed             = "PasswordResetFailed";
+    public const string PasswordResetTokenExpired       = "PasswordResetTokenExpired";
+    public const string PasswordResetTokenReplayAttempt = "PasswordResetTokenReplayAttempt";
+    public const string PasswordResetTokenRevoked       = "PasswordResetTokenRevoked";
+    public const string PasswordResetRateLimited        = "PasswordResetRateLimited";
+    public const string PasswordResetValidationFailed   = "PasswordResetValidationFailed";
+
     // ── Licensing ──────────────────────────────────────────────────────────
     public const string TrialStarted                = "TrialStarted";
     public const string LicenseActivated            = "LicenseActivated";

@@ -1,5 +1,6 @@
 using EventPhoto.Domain.Common;
 using EventPhoto.Domain.Entities;
+using EventPhoto.Domain.Exceptions;
 using EventPhoto.Domain.Interfaces;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -78,6 +79,9 @@ public sealed class AppDbContext : DbContext, IUnitOfWork
     /// <summary>Gets the audit log entries set.</summary>
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 
+    /// <summary>Gets the password reset tokens set.</summary>
+    public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
+
     // ── Phase 4 — Guest Experience ────────────────────────────────────────────
 
     /// <summary>Gets the guest upload sessions set.</summary>
@@ -150,7 +154,29 @@ public sealed class AppDbContext : DbContext, IUnitOfWork
     }
 
     /// <inheritdoc />
-    Task<int> IUnitOfWork.SaveChangesAsync(CancellationToken cancellationToken) => SaveChangesAsync(cancellationToken);
+    Task<int> IUnitOfWork.SaveChangesAsync(CancellationToken cancellationToken)
+    {
+        return SaveChangesWithConcurrencyTranslationAsync(cancellationToken);
+    }
+
+    private async Task<int> SaveChangesWithConcurrencyTranslationAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException ex)
+        {
+            // Translate the EF/Npgsql-specific exception into a domain-level exception so
+            // the Application layer (e.g. ResetPasswordCommandHandler) never needs an
+            // EF Core package reference to detect an optimistic-concurrency conflict
+            // (see PasswordResetTokenConfiguration.UseXminAsConcurrencyToken()).
+            throw new ConflictException("The record was modified or already used by another request.")
+            {
+                Data = { ["InnerException"] = ex.Message },
+            };
+        }
+    }
 
     /// <inheritdoc />
     /// Calls base SaveChangesAsync directly — no domain event dispatch — safe to call from event handlers.

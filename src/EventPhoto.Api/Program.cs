@@ -97,9 +97,13 @@ builder.Services.AddRateLimiter(options =>
         // Derive limiter name from endpoint metadata when available
         var limiterName = context.HttpContext.Request.Path.StartsWithSegments("/api/auth/login")
             ? "login"
-            : context.HttpContext.Request.Path.StartsWithSegments("/api/face-search")
-                ? "facesearch"
-                : "downloads";
+            : context.HttpContext.Request.Path.StartsWithSegments("/api/auth/forgot-password")
+                ? "forgot-password"
+                : context.HttpContext.Request.Path.StartsWithSegments("/api/auth/reset-password")
+                    ? "reset-password"
+                    : context.HttpContext.Request.Path.StartsWithSegments("/api/face-search")
+                        ? "facesearch"
+                        : "downloads";
         securityLogger?.LogRateLimitHit(ip, limiterName, path);
         return ValueTask.CompletedTask;
     };
@@ -127,6 +131,34 @@ builder.Services.AddRateLimiter(options =>
         limiterOptions.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
         limiterOptions.QueueLimit = 0;
     });
+
+    // Password recovery — partitioned per-IP (unlike the global limiters above) since these
+    // endpoints are unauthenticated and a shared bucket would let one caller exhaust the
+    // quota for every other guest/studio on the same deployment.
+    // 20 requests/hour/IP guards against enumeration-by-volume and mailbomb abuse.
+    options.AddPolicy("forgot-password", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 20,
+                Window = TimeSpan.FromHours(1),
+                QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                QueueLimit = 0,
+            }));
+
+    // 10 requests/hour/IP against the reset-password endpoint — bounds brute-force guessing
+    // of a captured/partial token without needing to parse the request body in the partitioner.
+    options.AddPolicy("reset-password", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 10,
+                Window = TimeSpan.FromHours(1),
+                QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                QueueLimit = 0,
+            }));
 });
 
 var app = builder.Build();

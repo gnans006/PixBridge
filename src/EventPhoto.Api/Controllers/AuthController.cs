@@ -140,6 +140,50 @@ public sealed class AuthController : ControllerBase
     }
 
     /// <summary>
+    /// Requests a password reset link for the given email. Always returns a generic success
+    /// response regardless of whether the account exists — prevents user enumeration.
+    /// </summary>
+    [HttpPost("forgot-password")]
+    [AllowAnonymous]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("forgot-password")]
+    [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequest request, CancellationToken cancellationToken)
+    {
+        var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
+        var userAgent = Request.Headers.UserAgent.ToString();
+
+        await _mediator.Send(new ForgotPasswordCommand(request.Email, ip, userAgent), cancellationToken);
+
+        // Always the same response regardless of outcome — see ForgotPasswordCommandHandler remarks.
+        return Ok(ApiResponse<string>.Ok("If an account exists, password reset instructions have been sent."));
+    }
+
+    /// <summary>
+    /// Completes a password reset using a token issued via <see cref="ForgotPassword"/>.
+    /// </summary>
+    [HttpPost("reset-password")]
+    [AllowAnonymous]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("reset-password")]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordRequest request, CancellationToken cancellationToken)
+    {
+        var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
+        var userAgent = Request.Headers.UserAgent.ToString();
+
+        var result = await _mediator.Send(
+            new ResetPasswordCommand(request.Token, request.NewPassword, request.ConfirmNewPassword, ip, userAgent),
+            cancellationToken);
+
+        if (result.IsFailure)
+        {
+            return BadRequest(ApiResponse.Fail(result.Error));
+        }
+
+        return Ok(ApiResponse.Ok());
+    }
+
+    /// <summary>
     /// Issues a fresh JWT for the currently authenticated user without re-entering credentials.
     /// The incoming token must still be valid — expired tokens cannot be refreshed.
     /// Call this endpoint when the token is within the refresh threshold window (e.g. 10 min before expiry).

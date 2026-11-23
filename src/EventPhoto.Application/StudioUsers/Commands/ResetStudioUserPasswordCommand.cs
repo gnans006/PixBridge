@@ -26,6 +26,7 @@ public sealed class ResetStudioUserPasswordCommandValidator : AbstractValidator<
 public sealed class ResetStudioUserPasswordCommandHandler(
     IUserRepository userRepository,
     IPasswordHasher passwordHasher,
+    IPasswordResetTokenRepository tokenRepository,
     IUserTokenVersionCacheService tokenVersionCache,
     IAuditService auditService,
     IUnitOfWork unitOfWork)
@@ -44,6 +45,16 @@ public sealed class ResetStudioUserPasswordCommandHandler(
         var previousVersion = user.TokenVersion;
         user.BumpTokenVersion();
         await userRepository.UpdateAsync(user, cancellationToken);
+
+        // Any outstanding self-service "forgot password" link becomes meaningless once an
+        // administrator has already force-reset the password — revoke it.
+        var activeResetTokens = await tokenRepository.GetActiveTokensForUserAsync(user.Id, cancellationToken);
+        foreach (var token in activeResetTokens)
+        {
+            token.Revoke(PasswordResetTokenRevocationReason.AdminReset);
+            await tokenRepository.UpdateAsync(token, cancellationToken);
+        }
+
         await unitOfWork.SaveChangesAsync(cancellationToken);
         tokenVersionCache.Invalidate(user.Id);
 
@@ -55,6 +66,18 @@ public sealed class ResetStudioUserPasswordCommandHandler(
             actorName: user.DisplayName,
             entityId: user.Id.ToString(),
             cancellationToken: cancellationToken);
+
+        foreach (var token in activeResetTokens)
+        {
+            await auditService.LogAsync(
+                action: AuditAction.PasswordResetTokenRevoked,
+                entityType: "PasswordResetToken",
+                description: $"Reset token revoked. Reason: {PasswordResetTokenRevocationReason.AdminReset}.",
+                userId: user.Id,
+                actorName: user.DisplayName,
+                entityId: token.Id.ToString(),
+                cancellationToken: cancellationToken);
+        }
 
         return Result.Success();
     }

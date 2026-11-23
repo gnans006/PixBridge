@@ -144,6 +144,13 @@ public static class InfrastructureServiceExtensions
         services.AddScoped<IAuditService, EventPhoto.Infrastructure.Services.AuditService>();
         services.AddScoped<ISecurityLogger, EventPhoto.Infrastructure.Services.SecurityLogger>();
 
+        // Password recovery
+        services.AddScoped<IPasswordResetTokenRepository, PasswordResetTokenRepository>();
+        services.AddScoped<IPasswordResetTokenService, EventPhoto.Infrastructure.Services.Auth.PasswordResetTokenService>();
+        services.Configure<EventPhoto.Infrastructure.Services.Email.EmailSettings>(
+            configuration.GetSection(EventPhoto.Infrastructure.Services.Email.EmailSettings.Section));
+        services.AddScoped<IEmailService, EventPhoto.Infrastructure.Services.Email.SmtpEmailService>();
+
         return services;
     }
 

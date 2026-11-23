@@ -13,6 +13,8 @@ import FaceSearchPage from './pages/FaceSearchPage';
 import SearchProgressPage from './pages/SearchProgressPage';
 import MyPhotosGalleryPage from './pages/MyPhotosGalleryPage';
 import Login from './pages/Login';
+import ForgotPassword from './pages/ForgotPassword';
+import ResetPassword from './pages/ResetPassword';
 import Settings from './pages/Settings';
 import Statistics from './pages/Statistics';
 import Logs from './pages/Logs';
@@ -92,6 +94,8 @@ export default function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<Login />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
           <Route element={<GuestLayout />}>
             {/* Standard gallery browse */}
             <Route path="/gallery/:eventId" element={<Gallery />} />

@@ -14,6 +14,7 @@ public sealed class ChangePasswordCommandHandler(
     IUserRepository userRepository,
     IPasswordHasher passwordHasher,
     IApplicationSettingsRepository applicationSettingsRepository,
+    IPasswordResetTokenRepository tokenRepository,
     IUserTokenVersionCacheService tokenVersionCache,
     IAuditService auditService,
     IUnitOfWork unitOfWork)
@@ -40,6 +41,15 @@ public sealed class ChangePasswordCommandHandler(
         user.BumpTokenVersion();
         await userRepository.UpdateAsync(user, cancellationToken);
 
+        // A still-outstanding "forgot password" link must not remain usable once the
+        // user has already changed their password through the authenticated flow.
+        var activeResetTokens = await tokenRepository.GetActiveTokensForUserAsync(user.Id, cancellationToken);
+        foreach (var token in activeResetTokens)
+        {
+            token.Revoke(PasswordResetTokenRevocationReason.PasswordChanged);
+            await tokenRepository.UpdateAsync(token, cancellationToken);
+        }
+
         // Mark password as changed in setup tracking — safe to call even after setup is complete.
         try
         {
@@ -63,6 +73,18 @@ public sealed class ChangePasswordCommandHandler(
             actorName: user.DisplayName,
             entityId: user.Id.ToString(),
             cancellationToken: cancellationToken);
+
+        foreach (var token in activeResetTokens)
+        {
+            await auditService.LogAsync(
+                action: AuditAction.PasswordResetTokenRevoked,
+                entityType: "PasswordResetToken",
+                description: $"Reset token revoked. Reason: {PasswordResetTokenRevocationReason.PasswordChanged}.",
+                userId: user.Id,
+                actorName: user.DisplayName,
+                entityId: token.Id.ToString(),
+                cancellationToken: cancellationToken);
+        }
 
         return Result.Success();
     }
