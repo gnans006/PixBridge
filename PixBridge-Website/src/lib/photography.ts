@@ -9,6 +9,15 @@ export const photos = {
   outdoor: { src: "/photography/outdoor.webp", alt: "Wildlife in an outdoor landscape" },
 } as const;
 
+export const workflowPhoto = {
+  ...photos.couple,
+  alt: "A bride and groom beside a pool as their wedding guests release red balloons",
+  id: "0142",
+  event: "The Garden Wedding",
+  time: "17:42:08",
+  studio: "Aster Studio",
+} as const;
+
 export const heroFrames = [
   { photo: photos.coast, x: -0.44, y: -0.04, z: -2.4, angle: -0.23, width: 0.19 },
   { photo: photos.portrait, x: -0.27, y: 0.06, z: -1.1, angle: -0.13, width: 0.22 },
