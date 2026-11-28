@@ -20,7 +20,9 @@ public sealed record ExtendTrialCommand : IRequest<Result>;
 /// <summary>Handles <see cref="ExtendTrialCommand"/>.</summary>
 public sealed class ExtendTrialCommandHandler(
     ISubscriptionRepository subscriptionRepository,
+    IInstallationRegistryRepository installationRegistryRepository,
     IUnitOfWork unitOfWork,
+    ILicenseKeyService licenseKeyService,
     ILogger<ExtendTrialCommandHandler> logger)
     : IRequestHandler<ExtendTrialCommand, Result>
 {
@@ -35,6 +37,18 @@ public sealed class ExtendTrialCommandHandler(
 
         // Domain enforces: only once, only in Trial state — throws DomainException on violation
         subscription.ExtendTrial();
+
+        // Plan/ExpiresAt changed — recompute the tamper-detection hash (see
+        // ILicenseKeyService.ComputeIntegrityHash docs for why this uses a local, per-installation
+        // secret rather than the global license signing key).
+        var registry = await installationRegistryRepository.GetAsync(cancellationToken);
+        var keyMaterial = registry is not null
+            ? $"{registry.InstallationId}:{registry.MachineFingerprintHash}"
+            : string.Empty;
+        var integrityHash = licenseKeyService.ComputeIntegrityHash(
+            subscription.Id, subscription.Plan, subscription.ExpiresAt,
+            subscription.MaxEvents, subscription.MaxUsersPerStudio, keyMaterial);
+        subscription.SetIntegrityHash(integrityHash);
 
         await subscriptionRepository.UpdateAsync(subscription, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);

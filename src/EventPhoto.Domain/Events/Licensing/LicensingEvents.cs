@@ -44,3 +44,14 @@ public sealed record MachineFingerprintChangedEvent(
 public sealed record LicenseIntegrityMismatchEvent(
     Guid SubscriptionId,
     string Plan) : IDomainEvent;
+
+/// <summary>
+/// Raised at startup when an activated, installation-bound subscription's
+/// <see cref="Entities.Subscription.InstallationId"/> no longer matches the InstallationId of the
+/// installation currently running it — a strong signal the database (and its activated
+/// subscription row) was copied to a different machine. Audit-only; never blocks startup.
+/// </summary>
+public sealed record SubscriptionInstallationMismatchEvent(
+    Guid SubscriptionId,
+    Guid ExpectedInstallationId,
+    Guid ActualInstallationId) : IDomainEvent;

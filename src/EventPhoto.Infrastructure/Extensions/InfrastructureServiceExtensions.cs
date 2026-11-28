@@ -76,7 +76,7 @@ public static class InfrastructureServiceExtensions
         // Licensing Foundation
         services.AddScoped<IInstallationRegistryRepository, InstallationRegistryRepository>();
         services.AddSingleton<IFingerprintService, FingerprintService>();
-        services.AddSingleton<ILicenseKeyService, HmacLicenseKeyService>();
+        services.AddSingleton<ILicenseKeyService, EcdsaLicenseKeyService>();
 
         // Existing services
         services.AddScoped<IJwtTokenService, JwtTokenService>();

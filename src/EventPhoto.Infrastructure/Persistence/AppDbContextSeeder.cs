@@ -7,6 +7,8 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Npgsql;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace EventPhoto.Infrastructure.Persistence;
 
@@ -22,6 +24,7 @@ public static class AppDbContextSeeder
         IInstallationRegistryRepository? installationRegistryRepository = null,
         ISubscriptionRepository? subscriptionRepository = null,
         IPublisher? publisher = null,
+        ILicenseKeyService? licenseKeyService = null,
         CancellationToken cancellationToken = default)
     {
         await ApplyMigrationsAsync(context, logger, cancellationToken);
@@ -36,7 +39,7 @@ public static class AppDbContextSeeder
         {
             await RunLicensingStartupChecksAsync(
                 context, fingerprintService, installationRegistryRepository,
-                subscriptionRepository, publisher, logger, cancellationToken);
+                subscriptionRepository, publisher, licenseKeyService, logger, cancellationToken);
         }
     }
 
@@ -120,6 +123,9 @@ public static class AppDbContextSeeder
         if (await context.Subscriptions.AnyAsync(cancellationToken))
             return;
 
+        // LicenseIntegrityHash baseline is established on the first pass of
+        // RunLicensingStartupChecksAsync (runs right after this), once the InstallationRegistry
+        // (needed as key material) is guaranteed to exist.
         var sub = Domain.Entities.Subscription.CreateTrial();
         await context.Subscriptions.AddAsync(sub, cancellationToken);
         await context.SaveChangesAsync(cancellationToken);
@@ -131,8 +137,11 @@ public static class AppDbContextSeeder
     /// 1. Ensure InstallationRegistry exists (first boot creates it).
     /// 2. Detect clock rollback (log warning only — never locks customer).
     /// 3. Detect machine fingerprint changes (log warning only — DB migration awareness).
-    /// 4. Transition subscription state (trial → grace → expired) based on current UTC.
-    /// 5. Update LastValidatedAtUtc checkpoint.
+    /// 4. Detect bound-subscription/installation mismatch (DB copied to another machine).
+    /// 5. Detect license integrity hash mismatch (direct database tampering).
+    /// 6. Transition subscription state (trial → grace → expired) based on current UTC.
+    /// 7. Update LastValidatedAtUtc checkpoint.
+    /// All checks are audit-only — none of them ever block startup or lock the customer out.
     /// </summary>
     private static async Task RunLicensingStartupChecksAsync(
         AppDbContext context,
@@ -140,6 +149,7 @@ public static class AppDbContextSeeder
         IInstallationRegistryRepository installationRegistryRepo,
         ISubscriptionRepository subscriptionRepo,
         IPublisher? publisher,
+        ILicenseKeyService? licenseKeyService,
         ILogger logger,
         CancellationToken cancellationToken)
     {
@@ -213,10 +223,70 @@ public static class AppDbContextSeeder
                 // Continue — we do NOT block on clock rollback
             }
 
-            // ── 4. Expiry state transition ───────────────────────────────────
+            // ── 4. Bound-installation mismatch check ─────────────────────────
+            // If this subscription was activated with a license bound to a specific installation,
+            // verify the installation currently running it is still that same one. A mismatch means
+            // the database (with its already-Active subscription) was copied to a different machine.
+            if (subscription.InstallationId.HasValue && subscription.InstallationId.Value != registry.InstallationId)
+            {
+                logger.LogWarning(
+                    "Subscription installation mismatch: activated for installation {Expected} but running " +
+                    "on installation {Actual}. This is a warning only; subscription continues.",
+                    subscription.InstallationId.Value, registry.InstallationId);
+
+                if (publisher is not null)
+                {
+                    await publisher.Publish(
+                        new SubscriptionInstallationMismatchEvent(
+                            subscription.Id,
+                            subscription.InstallationId.Value,
+                            registry.InstallationId),
+                        cancellationToken);
+                }
+                // Continue — audit-only, never blocks startup
+            }
+
+            // ── 5. License integrity hash check ──────────────────────────────
+            // Detects direct database tampering (e.g. manually editing plan/expires_at).
+            // Keyed by this installation's own local secret — independent of the license
+            // signing key pair (see ILicenseKeyService.ComputeIntegrityHash docs).
+            if (licenseKeyService is not null)
+            {
+                var keyMaterial = $"{registry.InstallationId}:{registry.MachineFingerprintHash}";
+                var expectedHash = licenseKeyService.ComputeIntegrityHash(
+                    subscription.Id, subscription.Plan, subscription.ExpiresAt,
+                    subscription.MaxEvents, subscription.MaxUsersPerStudio, keyMaterial);
+
+                if (string.IsNullOrEmpty(subscription.LicenseIntegrityHash))
+                {
+                    // First pass (fresh trial, or a legacy row predating this feature) —
+                    // establish the trust-anchor baseline rather than treat it as a mismatch.
+                    subscription.SetIntegrityHash(expectedHash);
+                }
+                else if (!string.IsNullOrEmpty(expectedHash) &&
+                    !CryptographicOperations.FixedTimeEquals(
+                        Encoding.UTF8.GetBytes(expectedHash),
+                        Encoding.UTF8.GetBytes(subscription.LicenseIntegrityHash)))
+                {
+                    logger.LogWarning(
+                        "License integrity hash mismatch for subscription {SubscriptionId} — possible direct " +
+                        "database modification. This is a warning only; subscription continues.",
+                        subscription.Id);
+
+                    if (publisher is not null)
+                    {
+                        await publisher.Publish(
+                            new LicenseIntegrityMismatchEvent(subscription.Id, subscription.Plan.ToString()),
+                            cancellationToken);
+                    }
+                    // Continue — audit-only, never blocks startup
+                }
+            }
+
+            // ── 6. Expiry state transition ───────────────────────────────────
             var stateChanged = subscription.CheckAndTransitionExpiry();
 
-            // ── 5. Update LastValidatedAtUtc ─────────────────────────────────
+            // ── 7. Update LastValidatedAtUtc ─────────────────────────────────
             subscription.UpdateLastValidated();
 
             await subscriptionRepo.UpdateAsync(subscription, cancellationToken);

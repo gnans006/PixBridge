@@ -313,6 +313,17 @@ public sealed class Subscription : AggregateRoot
         Touch();
     }
 
+    /// <summary>
+    /// Sets the tamper-detection integrity hash. Must be (re)computed via
+    /// <see cref="Application.Common.Interfaces.ILicenseKeyService.ComputeIntegrityHash"/> whenever
+    /// Plan, ExpiresAt, MaxEvents, or MaxUsersPerStudio change (Activate, ExtendTrial, CreateTrial).
+    /// </summary>
+    public void SetIntegrityHash(string? hash)
+    {
+        LicenseIntegrityHash = hash;
+        Touch();
+    }
+
     // ── Helpers ───────────────────────────────────────────────────────────────
 
     public static (int maxEvents, int maxUsers) PlanLimits(SubscriptionPlan plan) => plan switch

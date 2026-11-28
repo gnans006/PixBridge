@@ -94,5 +94,6 @@ public static class AuditAction
     public const string ClockRollbackDetected       = "ClockRollbackDetected";
     public const string MachineFingerprintChanged   = "MachineFingerprintChanged";
     public const string LicenseIntegrityMismatch    = "LicenseIntegrityMismatch";
+    public const string SubscriptionInstallationMismatch = "SubscriptionInstallationMismatch";
     public const string FeatureAccessDenied         = "FeatureAccessDenied";
 }

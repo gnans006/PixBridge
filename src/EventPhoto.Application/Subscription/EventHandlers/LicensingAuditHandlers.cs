@@ -106,3 +106,19 @@ public sealed class LicenseIntegrityMismatchAuditHandler(IAuditService auditServ
             cancellationToken: cancellationToken);
 }
 
+/// <summary>Writes an audit log entry when a bound subscription is running on a different installation
+/// than the one it was activated on — a strong signal of a copied/moved database.</summary>
+public sealed class SubscriptionInstallationMismatchAuditHandler(IAuditService auditService)
+    : INotificationHandler<SubscriptionInstallationMismatchEvent>
+{
+    public async Task Handle(SubscriptionInstallationMismatchEvent notification, CancellationToken cancellationToken) =>
+        await auditService.LogAsync(
+            AuditAction.SubscriptionInstallationMismatch, "Subscription",
+            $"Subscription was activated for installation {notification.ExpectedInstallationId} but is " +
+            $"currently running on installation {notification.ActualInstallationId} — possible database " +
+            "copy to a different machine. This is a warning only; the subscription continues to operate. " +
+            "Please contact support for diagnostics.",
+            entityId: notification.SubscriptionId.ToString(),
+            cancellationToken: cancellationToken);
+}
+

@@ -10,40 +10,44 @@ using System.Text.Json;
 namespace EventPhoto.Infrastructure.Services.Licensing;
 
 /// <summary>
-/// HMAC-SHA256 license key service.
+/// ECDSA (P-256) license key service — asymmetric signing.
 ///
 /// <para>Key format:</para>
-/// <code>PXBR-1-{Base64Url(utf8(json_payload))}-{Base64Url(HMAC-SHA256(payload_bytes, signingKey))}</code>
+/// <code>PXBR-2-{Base64Url(utf8(json_payload))}-{Base64Url(ECDSA-P256-SHA256(payload_bytes))}</code>
 ///
-/// <para>The signing key is read from configuration key <c>Licensing:SigningKey</c>
-/// (set via environment variable <c>PIXBRIDGE_LICENSE_SIGNING_KEY</c>).
-/// When the signing key is absent or empty, <see cref="GenerateLicense"/> throws and
-/// <see cref="ValidateAndDecode"/> returns <see langword="null"/> (fail-closed on generation,
-/// fail-open on validation for Trial-only installs).</para>
+/// <para>The private key (<c>Licensing:PrivateKeyPem</c>) is read from configuration only on the
+/// vendor's internal signing host (the <c>EventPhoto.LicenseTool</c> console app) and must never be
+/// present in a customer deployment's configuration. Every deployed instance only needs the public
+/// key (<c>Licensing:PublicKeyPem</c>) to validate keys, so leaking a customer's configuration can
+/// never be used to forge licenses for other customers — unlike a shared-secret HMAC scheme.</para>
+///
+/// <para><see cref="GenerateLicense"/> throws if the private key is absent (fail-closed on
+/// generation). <see cref="ValidateAndDecode"/> returns <see langword="null"/> if the public key is
+/// absent (fail-closed on validation too — a deployment cannot accept licenses it cannot verify).</para>
 /// </summary>
-public sealed class HmacLicenseKeyService(
+public sealed class EcdsaLicenseKeyService(
     IConfiguration configuration,
-    ILogger<HmacLicenseKeyService> logger)
+    ILogger<EcdsaLicenseKeyService> logger)
     : ILicenseKeyService
 {
     private const string KeyPrefix        = "PXBR";
-    private const int    SupportedVersion = 1;
+    private const int    SupportedVersion = 2;
 
     // ── Public API ────────────────────────────────────────────────────────────
 
     public string GenerateLicense(LicensePayload payload)
     {
-        var signingKey = GetSigningKeyBytes()
+        using var ecdsa = LoadPrivateKey()
             ?? throw new InvalidOperationException(
-                "License signing key is not configured. Set Licensing:SigningKey or PIXBRIDGE_LICENSE_SIGNING_KEY.");
+                "License private key is not configured. Set Licensing:PrivateKeyPem on the signing host only.");
 
-        var json        = SerializePayload(payload);
+        var json         = SerializePayload(payload);
         var payloadBytes = Encoding.UTF8.GetBytes(json);
         var payloadB64   = Base64UrlEncode(payloadBytes);
-        var hmac         = ComputeHmac(payloadBytes, signingKey);
-        var hmacB64      = Base64UrlEncode(hmac);
+        var signature    = ecdsa.SignData(payloadBytes, HashAlgorithmName.SHA256);
+        var sigB64       = Base64UrlEncode(signature);
 
-        return $"{KeyPrefix}-{SupportedVersion}-{payloadB64}-{hmacB64}";
+        return $"{KeyPrefix}-{SupportedVersion}-{payloadB64}-{sigB64}";
     }
 
     public LicensePayload? ValidateAndDecode(string licenseKey, Guid? installationId = null)
@@ -53,25 +57,22 @@ public sealed class HmacLicenseKeyService(
 
         try
         {
-            if (!TryParseParts(licenseKey, out var payloadBytes, out var providedHmac))
+            if (!TryParseParts(licenseKey, out var payloadBytes, out var signature))
             {
                 logger.LogWarning("LicenseKeyService: invalid key format.");
                 return null;
             }
 
-            // Without signing key we cannot validate — return null (not fail-open for validation)
-            var signingKey = GetSigningKeyBytes();
-            if (signingKey is null)
+            using var ecdsa = LoadPublicKey();
+            if (ecdsa is null)
             {
-                logger.LogWarning("LicenseKeyService: signing key not configured — cannot validate license.");
+                logger.LogWarning("LicenseKeyService: public key not configured — cannot validate license.");
                 return null;
             }
 
-            // Constant-time HMAC comparison (prevents timing attacks)
-            var expectedHmac = ComputeHmac(payloadBytes, signingKey);
-            if (!CryptographicOperations.FixedTimeEquals(expectedHmac, providedHmac))
+            if (!ecdsa.VerifyData(payloadBytes, signature, HashAlgorithmName.SHA256))
             {
-                logger.LogWarning("LicenseKeyService: HMAC validation failed — key may be tampered.");
+                logger.LogWarning("LicenseKeyService: signature validation failed — key may be tampered.");
                 return null;
             }
 
@@ -124,21 +125,62 @@ public sealed class HmacLicenseKeyService(
         }
     }
 
-    // ── Helpers ───────────────────────────────────────────────────────────────
-
-    private byte[]? GetSigningKeyBytes()
+    public string ComputeIntegrityHash(
+        Guid subscriptionId,
+        SubscriptionPlan plan,
+        DateTimeOffset? expiresAt,
+        int maxEvents,
+        int maxUsersPerStudio,
+        string keyMaterial)
     {
-        var key = configuration["Licensing:SigningKey"];
-        if (string.IsNullOrWhiteSpace(key))
-            return null;
+        // Deliberately independent of the license signing key pair — see interface docs.
+        // keyMaterial is a per-installation secret (InstallationId + MachineFingerprintHash),
+        // never the global license signing key, so this never needs to leave the local database.
+        if (string.IsNullOrWhiteSpace(keyMaterial))
+            return string.Empty;
 
-        return Encoding.UTF8.GetBytes(key);
+        var key = SHA256.HashData(Encoding.UTF8.GetBytes(keyMaterial));
+        var canonical = string.Join(
+            '|',
+            subscriptionId.ToString("D"),
+            plan.ToString(),
+            expiresAt?.ToUnixTimeSeconds().ToString() ?? "null",
+            maxEvents.ToString(),
+            maxUsersPerStudio.ToString());
+
+        using var hmac = new HMACSHA256(key);
+        var hash = hmac.ComputeHash(Encoding.UTF8.GetBytes(canonical));
+        return Base64UrlEncode(hash);
     }
 
-    private static bool TryParseParts(string licenseKey, out byte[] payloadBytes, out byte[] hmacBytes)
+    // ── Helpers ───────────────────────────────────────────────────────────────
+
+    private ECDsa? LoadPrivateKey()
     {
-        payloadBytes = [];
-        hmacBytes    = [];
+        var pem = configuration["Licensing:PrivateKeyPem"];
+        if (string.IsNullOrWhiteSpace(pem))
+            return null;
+
+        var ecdsa = ECDsa.Create();
+        ecdsa.ImportFromPem(pem);
+        return ecdsa;
+    }
+
+    private ECDsa? LoadPublicKey()
+    {
+        var pem = configuration["Licensing:PublicKeyPem"];
+        if (string.IsNullOrWhiteSpace(pem))
+            return null;
+
+        var ecdsa = ECDsa.Create();
+        ecdsa.ImportFromPem(pem);
+        return ecdsa;
+    }
+
+    private static bool TryParseParts(string licenseKey, out byte[] payloadBytes, out byte[] signatureBytes)
+    {
+        payloadBytes   = [];
+        signatureBytes = [];
 
         var parts = licenseKey.Split('-', 4);
         if (parts.Length != 4)
@@ -152,20 +194,14 @@ public sealed class HmacLicenseKeyService(
 
         try
         {
-            payloadBytes = Base64UrlDecode(parts[2]);
-            hmacBytes    = Base64UrlDecode(parts[3]);
+            payloadBytes   = Base64UrlDecode(parts[2]);
+            signatureBytes = Base64UrlDecode(parts[3]);
             return true;
         }
         catch
         {
             return false;
         }
-    }
-
-    private static byte[] ComputeHmac(byte[] data, byte[] key)
-    {
-        using var hmac = new HMACSHA256(key);
-        return hmac.ComputeHash(data);
     }
 
     private static string SerializePayload(LicensePayload payload)
@@ -178,7 +214,7 @@ public sealed class HmacLicenseKeyService(
             iat  = payload.IssuedAtUtc.ToUnixTimeSeconds(),
             ito  = payload.IssuedTo,
             iid  = payload.BoundInstallationId,
-            sv   = payload.SignatureVersion,
+            sv   = SupportedVersion,
         };
         return JsonSerializer.Serialize(dto);
     }

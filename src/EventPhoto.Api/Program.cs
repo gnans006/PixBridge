@@ -173,8 +173,9 @@ using (var scope = app.Services.CreateScope())
     var installationRepo = services.GetService<EventPhoto.Domain.Interfaces.IInstallationRegistryRepository>();
     var subscriptionRepo = services.GetService<EventPhoto.Domain.Interfaces.ISubscriptionRepository>();
     var publisher = services.GetService<MediatR.IPublisher>();
+    var licenseKeyService = services.GetService<EventPhoto.Application.Common.Interfaces.ILicenseKeyService>();
     await AppDbContextSeeder.SeedAsync(context, passwordHasher, logger,
-        fingerprintService, installationRepo, subscriptionRepo, publisher);
+        fingerprintService, installationRepo, subscriptionRepo, publisher, licenseKeyService);
 
     // Auto-update ApplicationSettings.PublicBaseUrl and legacy app.serverUrl with current LAN IP.
     // Only updates when the stored URL uses a raw IP address (not a hostname like pixbridge.local).
