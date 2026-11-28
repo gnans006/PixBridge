@@ -71,7 +71,7 @@ export function BrandSymbol({ focus, pointerX, pointerY }: BrandMotionValues) {
         <path fill={ref("bridge")} d="M148 137l48 53c12 13 5 32-13 32h-35c-6 0-10-2-14-7l-40-45 18-16 33 42h20l-32-37z" />
         <motion.path data-bridge-light initial={false} opacity={0} d="M41 204 93 141M105 170l39 39h40" fill="none" stroke="#b8c5ff" strokeWidth="1.8" strokeLinecap="round" />
       </g>
-      <path mask={ref("arrow-mask")} fill={ref("arrow")} d="M170 58l42-14-8 53-11-10-35 42-24-20 45-45z" />
+      <path data-brand-arrow mask={ref("arrow-mask")} fill={ref("arrow")} d="M170 58l42-14-8 53-11-10-35 42-24-20 45-45z" />
 
       <motion.g data-match initial={false} opacity={0} style={{ transformOrigin: "center", transformBox: "fill-box" }}>
         <circle cx="126" cy="137" r="43" fill={ref("pulse")} />
@@ -86,11 +86,14 @@ export function BrandSymbol({ focus, pointerX, pointerY }: BrandMotionValues) {
         <circle cx="126" cy="137" r="6" fill="#040b29" />
       </motion.g>
       <g clipPath={ref("optics")}>
+        <g data-lens-rotor>
         <motion.g style={{ x: reflectionX, y: reflectionY }}>
           <path d="M116 132a11 11 0 0 1 11-6" fill="none" stroke="#a4d8ff" strokeLinecap="round" strokeWidth="2" />
           <path d="M133 143a9 9 0 0 1-10 3" fill="none" stroke="#a271ff" strokeLinecap="round" strokeWidth="2" />
           <circle cx="124" cy="134" r="1.8" fill="#8acaff" />
         </motion.g>
+        </g>
+        <circle data-shutter cx="126" cy="137" r="23" fill="#070a15" opacity="0" />
         <motion.path data-glint initial={false} opacity={0} d="M118 155l14-36" stroke="#d5ecff" strokeWidth="3" strokeLinecap="round" />
         <motion.rect data-scan initial={false} opacity={0} x="102" y="126" width="48" height="12" fill={ref("scan")} />
         <motion.g data-scan-dot initial={false} opacity={0} fill="#75d7ff">

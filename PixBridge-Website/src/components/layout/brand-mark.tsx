@@ -10,6 +10,7 @@ export function BrandMark({ full = false }: { full?: boolean }) {
       )}
     >
       <Image
+        data-navbar-brand-symbol={!full ? "" : undefined}
         src="/logo/pixbridge-symbol.svg"
         alt=""
         width={80}
