@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BrandMark } from "@/components/layout/brand-mark";
 import { FOOTER_LINKS, SITE } from "@/lib/constants";
 
 export function Footer() {
@@ -7,11 +8,8 @@ export function Footer() {
       <div className="mx-auto max-w-7xl px-6 py-16">
         <div className="grid gap-12 lg:grid-cols-[2fr_1fr_1fr_1fr]">
           <div>
-            <Link href="/" className="flex items-center gap-2 text-base font-semibold text-ink">
-              <span className="flex size-7 items-center justify-center rounded-full bg-gradient-to-br from-indigo to-cyan text-xs font-bold text-void">
-                PB
-              </span>
-              {SITE.name}
+            <Link href="/" className="inline-block">
+              <BrandMark full />
             </Link>
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-ink-muted">
               {SITE.description}

@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="20 40 196 196">
+  <defs>
+    <linearGradient id="upper" x1="72" y1="63" x2="115" y2="114" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#05143d"/>
+      <stop offset="1" stop-color="#102855"/>
+    </linearGradient>
+    <linearGradient id="left" x1="105" y1="117" x2="33" y2="207" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#071533"/>
+      <stop offset=".48" stop-color="#171282"/>
+      <stop offset="1" stop-color="#3f00dc"/>
+    </linearGradient>
+    <linearGradient id="right" x1="112" y1="163" x2="195" y2="211" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0a1839"/>
+      <stop offset=".46" stop-color="#0e3077"/>
+      <stop offset="1" stop-color="#3f00dc"/>
+    </linearGradient>
+    <linearGradient id="arrow" x1="210" y1="44" x2="138" y2="126" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0086f7"/>
+      <stop offset=".52" stop-color="#0351fd"/>
+      <stop offset="1" stop-color="#1227d2"/>
+    </linearGradient>
+    <radialGradient id="glass" cx="45%" cy="37%" r="60%">
+      <stop stop-color="#0072f8"/>
+      <stop offset=".4" stop-color="#1639ae"/>
+      <stop offset=".72" stop-color="#3709a3"/>
+      <stop offset="1" stop-color="#0b1742"/>
+    </radialGradient>
+    <radialGradient id="shine">
+      <stop stop-color="#7434ff" stop-opacity=".32"/>
+      <stop offset="1" stop-color="#7434ff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <ellipse cx="114" cy="228" rx="88" ry="7" fill="url(#shine)"/>
+  <path fill="#071533" d="M37 222h13c6 0 11-2 15-7l19-24H52z"/>
+  <path fill="url(#upper)" d="M35 88l11-18c3-5 8-7 14-7h34c6 0 10 2 14 7l19 24-19 18-21-24z"/>
+  <path fill="url(#left)" d="M35 88h28l41 43 2 12-61 71c-7 8-13 8-18 2-6-7-5-16 1-24l45-54-35-39c-3-4-4-7-3-11z"/>
+  <path fill="url(#right)" d="M148 137l48 53c12 13 5 32-13 32h-35c-6 0-10-2-14-7l-40-45 18-16 33 42h20l-32-37z"/>
+  <path fill="url(#arrow)" d="M170 58l42-14-8 53-11-10-35 42-24-20 45-45z"/>
+  <circle cx="126" cy="137" r="33" fill="#fff"/>
+  <circle cx="126" cy="137" r="26" fill="#041438"/>
+  <circle cx="126" cy="137" r="22.5" fill="none" stroke="#344b80" stroke-width="1.5"/>
+  <circle cx="126" cy="137" r="18" fill="#0b1742" stroke="#18275a"/>
+  <circle cx="126" cy="137" r="14" fill="url(#glass)"/>
+  <circle cx="126" cy="137" r="6" fill="#040b29"/>
+  <path d="M116 132a11 11 0 0 1 11-6" fill="none" stroke="#75c3ff" stroke-linecap="round" stroke-width="2" opacity=".8"/>
+  <path d="M133 143a9 9 0 0 1-10 3" fill="none" stroke="#913bff" stroke-linecap="round" stroke-width="2"/>
+  <circle cx="124" cy="134" r="1.8" fill="#5cb6ff"/>
+</svg>

@@ -6,6 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowDown, ArrowUpRight, Aperture } from "lucide-react";
+import { BrandHero } from "@/components/motion/brand-hero";
 import { heroFrames } from "@/lib/photography";
 
 const PhotoFieldCanvas = dynamic(() => import("@/components/three/photo-field").then((m) => m.PhotoFieldCanvas), { ssr: false });
@@ -23,6 +24,7 @@ export function Hero() {
   return (
     <section className="launch-hero relative isolate flex min-h-svh flex-col items-center overflow-hidden px-5 text-center" aria-labelledby="launch-headline">
       <motion.div className="relative z-10" initial={reduce ? false : { opacity: 0.75, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}>
+        <BrandHero />
         <p className="launch-kicker inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/5 px-3 py-1.5"><Aperture size={13} /> THE PHOTOGRAPHY STUDIO OS</p>
         <h1 id="launch-headline" className="launch-title mt-5">The moments you capture.<br /><span>Back with the people in them.</span></h1>
         <p className="mx-auto mt-5 max-w-lg text-sm leading-relaxed text-ink-muted sm:text-lg">From the first shutter click to the photo they’ll keep forever. PixBridge connects your entire studio workflow.</p>

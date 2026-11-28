@@ -4,9 +4,10 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { Menu, X, ArrowUpRight, Aperture } from "lucide-react";
+import { Menu, X, ArrowUpRight } from "lucide-react";
+import { BrandMark } from "@/components/layout/brand-mark";
 import { Button } from "@/components/ui/button";
-import { NAV_ITEMS, SITE } from "@/lib/constants";
+import { NAV_ITEMS } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
 const launchLinks = [
@@ -45,11 +46,8 @@ export function Navbar() {
             scrolled && "glass",
           )}
         >
-          <Link href="/" className="flex items-center gap-2 text-base font-semibold tracking-tight text-ink">
-            <span className="relative flex size-7 items-center justify-center rounded-full border border-violet-300/30 bg-violet-400/15 text-violet-200">
-              <Aperture size={17} />
-            </span>
-            <span>{pathname === "/" ? "PixBridge" : SITE.name}</span>
+          <Link href="/" aria-label="PixBridge home" className="shrink-0">
+            <BrandMark />
           </Link>
 
           <nav aria-label="Primary" className="hidden items-center gap-1 lg:flex">
